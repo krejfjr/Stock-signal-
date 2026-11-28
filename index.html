@@ -101,7 +101,7 @@ details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;alig
   </aside>
   <section id="detail"></section>
 </div></main>
-<footer class="band muted" style="border-top:1px solid var(--line)">Scores come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Free Finnhub data covers mainly US-listed stocks. Version 4.</footer>
+<footer class="band muted" style="border-top:1px solid var(--line)">Scores come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Free Finnhub data covers mainly US-listed stocks. Version 5.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script>
 {
@@ -161,7 +161,7 @@ async function api(path,params={}){
   let r;try{r=await fetch(u)}catch(e){throw new Error('Couldn\u2019t reach Finnhub. Check your internet connection, then press Refresh.')}
   if(r.status===401&&KEYS.includes(k)&&KEYS.indexOf(k)<KEYS.length-1){if(S.key===k){S.key=KEYS[KEYS.indexOf(k)+1];store.set('ss.key',S.key)}return api(path,params)}
   if(r.status===401||r.status===403){let t='';try{t=(await r.json()).error||''}catch(e){}
-    if(r.status===401||/api key/i.test(t))throw new Error('Finnhub rejected the key ending \u2026'+k.slice(-4)+' ('+k.length+' characters'+(k.length!==20?'; Finnhub keys are 20':'')+'). '+(t?'Finnhub says: "'+t+'"':''));
+    if(r.status===401||/api key/i.test(t))throw new Error('Finnhub rejected the key ending \u2026'+k.slice(-4)+' ('+k.length+' characters'+'). '+(t?'Finnhub says: "'+t+'"':''));
     throw new Error(sym403(params.symbol)+(t?' Finnhub says: "'+t+'"':''))}
   if(r.status===429)throw new Error('Rate limit reached (60 calls a minute). Waiting before the next refresh.');
   if(!r.ok)throw new Error('Data request failed ('+r.status+').');
@@ -340,9 +340,9 @@ let tmr;$('#q').addEventListener('input',e=>{clearTimeout(tmr);const q=e.target.
     $('#res').innerHTML=items.map(x=>`<li data-a="${esc(x.s)}" tabindex="0"><b>${esc(x.s)}</b> · ${esc(x.n)}</li>`).join('')||'<li class="muted">No matches</li>'},350)});
 $('#res').addEventListener('click',e=>{const li=e.target.closest('[data-a]');if(li)addSym(li.dataset.a)});
 $('#keyBtn').addEventListener('click',()=>{$('#keybox').classList.toggle('on');$('#keyIn').value=S.key;$('#keyMsg').textContent=S.key?'Current key ends \u2026'+S.key.slice(-4)+'. Replace it with the one on your Finnhub dashboard if it differs.':''});
-$('#keySave').addEventListener('click',()=>{const raw=$('#keyIn').value.replace(/[^A-Za-z0-9]/g,'');KEYS=raw.length===40?[raw.slice(20),raw.slice(0,20)]:[];S.key=KEYS[0]||raw;store.set('ss.key',S.key);$('#keyMsg').textContent='Saved key ending \u2026'+S.key.slice(-4)+'.';S.data={};S.dcf={};store.set('ss.dcf',{});$('#keybox').classList.remove('on');$('#status').textContent='Loading live data…';loadAll()});
+$('#keySave').addEventListener('click',()=>{const raw=$('#keyIn').value.replace(/[^A-Za-z0-9]/g,'');KEYS=[];S.key=raw;store.set('ss.key',S.key);$('#keyMsg').textContent='Saved key ending \u2026'+S.key.slice(-4)+'.';S.data={};S.dcf={};store.set('ss.dcf',{});$('#keybox').classList.remove('on');$('#status').textContent='Loading live data…';loadAll()});
 $('#keyTest').addEventListener('click',async()=>{const raw=$('#keyIn').value.replace(/[^A-Za-z0-9]/g,''),m=$('#keyMsg');if(!raw){m.textContent='Paste your key first.';return}
-  const tries=raw.length===40?[raw.slice(0,20),raw.slice(20)]:[raw];m.textContent='Testing…';const out=[];
+  const tries=[raw];m.textContent='Testing…';const out=[];
   for(const k of tries){try{const r=await fetch('https://finnhub.io/api/v1/quote?symbol=AAPL&token='+encodeURIComponent(k));let j=null,b='';try{j=await r.json();b=JSON.stringify(j).slice(0,80)}catch(e){}
     if(r.ok&&j&&num(j.c)){m.textContent='\u2705 Key ending \u2026'+k.slice(-4)+' works. Apple is $'+f(j.c,2)+'. Press Save.';$('#keyIn').value=k;return}
     out.push('\u2026'+k.slice(-4)+': HTTP '+r.status+' '+b)}catch(e){m.textContent='\u274c Couldn\u2019t reach Finnhub at all. If this page is open inside another app, open it in Safari instead.';return}}
