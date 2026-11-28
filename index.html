@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Signal">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#e3120b">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
 <title>Stock Signal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -72,6 +79,14 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:8px 6px;b
 th{font-size:13px;color:var(--mut);font-weight:500}td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 td.cat{font-size:13px;font-weight:600;color:var(--mut);padding-top:16px}
 section.blk{margin-top:32px}
+.news{list-style:none;padding:0;margin:0}.news li{padding:12px 0;border-bottom:1px solid var(--line)}.news a{color:var(--ink);font-weight:600;text-decoration:none}.news a:hover{text-decoration:underline}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.chip{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;font-variant-numeric:tabular-nums}
+.chip b{display:block;font-size:15px}.beat{border-color:var(--buy)}.miss{border-color:var(--sell)}
+.next{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;background:var(--pan);border-radius:10px;padding:12px 14px}.next .big{font-size:30px}
+tr.me td{font-weight:600;background:var(--pan)}tr.medr td{color:var(--mut);font-style:italic}
+td a.add{color:var(--sl);font-weight:600;text-decoration:none}
+.live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--buy);margin-right:6px;vertical-align:middle}
+@media(prefers-reduced-motion:no-preference){.live-dot{animation:pulse 2s infinite}@keyframes pulse{50%{opacity:.3}}}
 .note{font-size:13px;color:var(--mut);margin-top:8px}
 details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.stack td.cat{padding-inline-start:0}.stack td.cat::before{display:none}}
@@ -97,11 +112,11 @@ details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;alig
     <input type="text" id="q" placeholder="Search a company or ticker" autocomplete="off" aria-label="Search stocks">
     <ul class="res" id="res"></ul>
     <ul class="list" id="list"></ul>
-    <p class="note">Badges show each stock's score out of 10. Prices refresh every 30 seconds while the page is open.</p>
+    <p class="note">Badges show each stock's score out of 10. Prices update every 30 seconds and everything else every 10 minutes, with no need to reload.</p>
   </aside>
   <section id="detail"></section>
 </div></main>
-<footer class="band muted" style="border-top:1px solid var(--line)">Scores come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Free Finnhub data covers mainly US-listed stocks. Version 5.</footer>
+<footer class="band muted" style="border-top:1px solid var(--line)">Scores come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Free Finnhub data covers mainly US-listed stocks. Version 6.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script>
 {
@@ -112,7 +127,11 @@ const f=(v,d=1)=>num(v)===null?'—':v.toLocaleString('en-US',{minimumFractionDi
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 const G={
- score:['Score out of 10','Combines nine indicators in four groups: value, quality, safety and sentiment. 6.5 or more is Buy, 3.5 or less is Sell, anything between is Hold.','Each group counts for a fixed share, so four similar valuation numbers can’t drown out everything else.'],
+peind:['P/E vs industry','This company’s P/E divided by the median P/E of its closest competitors.','Below 1 means it is cheaper than similar companies; above 1 means pricier. Fairer than fixed cut-offs, because normal P/Es differ a lot by industry.'],
+ pehist:['P/E vs its own history','Today’s P/E divided by the company’s median P/E over the last 10 years.','Below 1 means it is cheap by its own standards.'],
+ peers:['Industry comparison','The company’s closest competitors, as listed by Finnhub, with their key numbers. The median row is the middle value, so one extreme company can’t skew it.',''],
+ earn:['Earnings','Each quarter companies report profit. Analysts estimate it in advance; beating the estimate often lifts the price, missing it often drops it.',''],
+ score:['Score out of 10','Combines eleven indicators in four groups: value, quality, safety and sentiment. 6.5 or more is Buy, 3.5 or less is Sell, anything between is Hold.','Each group counts for a fixed share, so four similar valuation numbers can’t drown out everything else.'],
  pe:['P/E (price-to-earnings)','Share price ÷ earnings per share. How many years of today’s profit you pay for each share.','Under 15 is cheap, 15–25 is about average, over 25 is expensive, unless profits are growing fast.'],
  eps:['EPS (earnings per share)','Net profit ÷ number of shares. The profit belonging to each share.','Its size means nothing on its own. What matters is whether it grows over time.'],
  epsg:['EPS growth','How fast earnings per share have grown each year, usually over the last five years.','Steady growth of 10% or more a year is a strong sign.'],
@@ -153,11 +172,14 @@ S.sel=S.list[0]||null;
 try{const qk=new URLSearchParams(location.search).get('key');if(qk){S.key=qk.replace(/[^A-Za-z0-9]/g,'');store.set('ss.key',S.key);history.replaceState(null,'',location.pathname)}}catch(e){}
 const live=()=>!!S.key;
 
+const calls=[];async function slot(){for(;;){const now=Date.now();while(calls.length&&now-calls[0]>60000)calls.shift();if(calls.length<55){calls.push(now);return}await new Promise(r=>setTimeout(r,60050-(now-calls[0])))}}
+const peerCache=store.get('ss.peers',{});const med=a=>{const v=a.filter(x=>num(x)!==null).sort((x,y)=>x-y);return v.length?(v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2):null};
+const ymd=d=>d.toISOString().slice(0,10);
 const sym403=s=>(s?s+' isn\u2019t':'This isn\u2019t')+' available on the free Finnhub plan.';
 async function api(path,params={}){
   const u=new URL('https://finnhub.io/api/v1/'+path);
   for(const k in params)u.searchParams.set(k,params[k]);
-  const k=S.key;u.searchParams.set('token',k);
+  await slot();const k=S.key;u.searchParams.set('token',k);
   let r;try{r=await fetch(u)}catch(e){throw new Error('Couldn\u2019t reach Finnhub. Check your internet connection, then press Refresh.')}
   if(r.status===401&&KEYS.includes(k)&&KEYS.indexOf(k)<KEYS.length-1){if(S.key===k){S.key=KEYS[KEYS.indexOf(k)+1];store.set('ss.key',S.key)}return api(path,params)}
   if(r.status===401||r.status===403){let t='';try{t=(await r.json()).error||''}catch(e){}
@@ -174,12 +196,30 @@ async function loadFull(sym){
   const [mt,p,rc]=await Promise.all([api('stock/metric',{symbol:sym,metric:'all'}).catch(()=>({})),api('stock/profile2',{symbol:sym}).catch(()=>({})),api('stock/recommendation',{symbol:sym}).catch(()=>[])]);
   if(!q||(!q.c&&!q.pc))throw new Error(sym+' wasn\u2019t found on Finnhub. Check the ticker.');
   const M=(mt&&mt.metric)||{},Q=(mt&&mt.series&&mt.series.quarterly)||{},r0=Array.isArray(rc)&&rc[0];
-  S.data[sym]={name:(p&&p.name)||sym,q:{c:num(q.c),dp:num(q.dp)},
+  const old=S.data[sym]||{};
+  S.data[sym]={peers:old.peers,news:old.news,earn:old.earn,name:(p&&p.name)||sym,q:{c:num(q.c),dp:num(q.dp)},
     m:{pe:num(M.peTTM??M.peBasicExclExtraTTM??M.peExclExtraTTM),eps:num(M.epsTTM??M.epsBasicExclExtraItemsTTM??M.epsExclExtraItemsTTM),
        epsG:num(M.epsGrowth5Y??M.epsGrowthTTMYoy),pfcf:num(M.pfcfShareTTM),margin:num(M.netProfitMarginTTM),roe:num(M.roeTTM),de:num(M['totalDebt/totalEquityQuarterly']),
        hi:num(M['52WeekHigh']),lo:num(M['52WeekLow']),mcap:num(p.marketCapitalization),ps:num(M.psTTM),div:num(M.dividendYieldIndicatedAnnual),mom:num(M['26WeekPriceReturnDaily'])},
     hist:{pe:series(Q.peTTM||Q.pe),eps:series(Q.epsTTM||Q.eps),margin:series(Q.netMargin)},
     rec:r0?{sb:r0.strongBuy||0,b:r0.buy||0,h:r0.hold||0,s:r0.sell||0,ss:r0.strongSell||0,period:r0.period}:null,loaded:Date.now()};
+}
+async function loadPeers(sym){
+  const d=S.data[sym];if(!live()||!d||(d.peers&&Date.now()-d.peers.t<864e5))return;
+  let list=await api('stock/peers',{symbol:sym}).catch(()=>[]);
+  list=(Array.isArray(list)?list:[]).filter(x=>x!==sym&&!x.includes('.')).slice(0,6);const rows=[];
+  for(const p of list){let m=peerCache[p];
+    if(!m||Date.now()-m.t>864e5){try{const M=((await api('stock/metric',{symbol:p,metric:'all'}))||{}).metric||{};
+      m={t:Date.now(),pe:num(M.peTTM??M.peBasicExclExtraTTM),pfcf:num(M.pfcfShareTTM),margin:num(M.netProfitMarginTTM),roe:num(M.roeTTM)};peerCache[p]=m;store.set('ss.peers',peerCache)}catch(e){if(/rejected the key|reach Finnhub/.test(e.message))break;continue}}
+    rows.push({s:p,...m})}
+  d.peers={t:Date.now(),rows,pe:med(rows.map(r=>r.pe>0?r.pe:null)),pfcf:med(rows.map(r=>r.pfcf>0?r.pfcf:null)),margin:med(rows.map(r=>r.margin)),roe:med(rows.map(r=>r.roe))};
+}
+async function loadNews(sym){
+  const d=S.data[sym];if(!live()||!d)return;const now=new Date(),wk=new Date(now-7*864e5),ahead=new Date(+now+150*864e5);
+  const [n,cal,past]=await Promise.all([api('company-news',{symbol:sym,from:ymd(wk),to:ymd(now)}).catch(()=>[]),api('calendar/earnings',{symbol:sym,from:ymd(now),to:ymd(ahead)}).catch(()=>({})),api('stock/earnings',{symbol:sym,limit:4}).catch(()=>[])]);
+  d.news=(Array.isArray(n)?n:[]).filter(x=>x.headline&&/^https:\/\//.test(x.url||'')).sort((a,b)=>b.datetime-a.datetime).slice(0,6);
+  const up=((cal&&cal.earningsCalendar)||[]).filter(x=>x.date).sort((a,b)=>a.date<b.date?-1:1)[0]||null;
+  d.earn={next:up,past:(Array.isArray(past)?past:[]).slice(0,4),t:Date.now()};
 }
 async function refreshQuotes(){
   if(!live())return;
@@ -189,7 +229,7 @@ async function refreshQuotes(){
   }
   stamp();renderList();updateLive();
 }
-function stamp(){$('#status').textContent=S.err?S.err:(live()?'Live via Finnhub · updated '+new Date().toLocaleTimeString('en-GB'):'Sample data from late November 2026. Add a free Finnhub key for live prices.');S.err=''}
+function stamp(){const st=$('#status');if(!S.err&&live()){st.innerHTML='<span class="live-dot"></span>Live · prices update every 30 s · last '+esc(new Date().toLocaleTimeString('en-GB'));return}st.textContent=S.err?S.err:(live()?'':'Sample data from late November 2026. Add a free Finnhub key for live prices.');S.err=''}
 
 function dcfOf(sym){
   if(!S.dcf[sym]){const d=S.data[sym],base=DEMO[sym]&&!live()?DEMO[sym].dcf:null;
@@ -210,6 +250,10 @@ function score(sym){
   const add=(cat,k,l,v,p,w)=>it.push({cat,k,l,v,p,w});
   if(m.pe!==null)add('Value','pe','P/E',f(m.pe),m.pe<=0?-2:band(m.pe,[15,25,40],[2,1,-1,-2]),m.pe<=0?'Loss-making':m.pe<15?'Cheap on earnings':m.pe<25?'About market average':m.pe<40?'Expensive':'Very expensive');
   else if(m.eps!==null&&m.eps<0)add('Value','pe','P/E','n/a',-2,'Company is losing money');
+  const rel=(r,a,b)=>[band(r,[0.7,0.9,1.1,1.4],[2,1,0,-1,-2]),r<0.9?a:r>1.1?b:'In line'];
+  if(m.pe>0&&d.peers&&d.peers.pe>0){const r=m.pe/d.peers.pe,[p,w]=rel(r,'Cheaper than competitors','Pricier than competitors');add('Value','peind','P/E vs industry',f(r,2)+'×',p,w)}
+  const hm=d.hist&&d.hist.pe&&d.hist.pe.length>=8?med(d.hist.pe.map(x=>x.v>0?x.v:null)):null;
+  if(m.pe>0&&hm>0){const r=m.pe/hm,[p,w]=rel(r,'Cheap by its own history','Expensive by its own history');add('Value','pehist','P/E vs own history',f(r,2)+'×',p,w)}
   const peg=(m.pe>0&&m.epsG>0)?m.pe/Math.min(m.epsG,50):null;
   if(peg!==null)add('Value','peg','PEG',f(peg,2),band(peg,[1,2,3],[2,1,-1,-2]),peg<1?'Growth more than justifies the P/E':peg<2?'Fair for its growth':'Price runs ahead of growth');
   if(m.pfcf!==null)add('Value','pfcf','Price / FCF',f(m.pfcf),m.pfcf<=0?-2:band(m.pfcf,[15,25,40],[2,1,-1,-2]),m.pfcf<=0?'Burning cash':m.pfcf<15?'Cheap on cash flow':m.pfcf<25?'Reasonable':'Expensive on cash flow');
@@ -251,6 +295,9 @@ function renderDetail(){
   ${groups.map(([g,xs])=>`<div class="grp">${g}</div><div class="grid">${xs.map(([k,a,b])=>`<div><span>${a} ${ib(k)}</span><b>${esc(b)}</b></div>`).join('')}</div>`).join('')}
   <p class="note">Figures are TTM ${ib('ttm')} where they come from company reports.</p>
   <section class="blk"><h3>P/E over time ${ib('hist')}</h3><div class="tabs" id="ctabs">${[['pe','P/E'],['eps','EPS'],['margin','Net margin']].map(([k,l])=>`<button data-c="${k}" aria-pressed="${S.chart===k}">${l}</button>`).join('')}</div><div class="fig" id="fig"><svg id="chart" role="img" aria-label="History chart"></svg></div><p class="note" id="cnote"></p></section>
+  <section class="blk"><h3>Industry comparison ${ib('peers')}</h3><div id="peers"></div></section>
+  <section class="blk"><h3>Earnings ${ib('earn')}</h3><div id="earn"></div></section>
+  <section class="blk"><h3>Latest news</h3><div id="news"></div></section>
   <section class="blk"><h3>DCF calculator ${ib('dcf')}</h3><div class="calc">
     <div class="sl"><label for="d-f"><span>Free cash flow per share ($) ${ib('fcf')}</span></label><input type="number" id="d-f" data-k="f" step="0.01" inputmode="decimal" value="${dc.f??''}">
       ${sl('g1',-10,50,1)}${sl('g2',-5,30,1)}${sl('r',5,20,0.5)}${sl('tg',0,5,0.5)}
@@ -259,7 +306,7 @@ function renderDetail(){
   </div></section>
   <section class="blk"><h3>How the score was worked out</h3><table class="stack"><thead><tr><th>Indicator</th><th>Value</th><th>Reading</th><th>Points</th></tr></thead><tbody id="sct"></tbody></table>
   <details><summary>The scoring rules</summary><p class="muted">Each indicator gets −2 to +2 points. Points are averaged within four groups, which are weighted Value 40%, Quality 25%, Safety 15% and Sentiment 20%, then scaled to 0–10. Missing data is left out and the other groups are reweighted rather than guessed.</p></details></section>${recH}`;
-  updateLive();drawChart();
+  updateLive();drawChart();renderExtras();
 }
 function updateLive(){
   const sym=S.sel,d=S.data[sym];if(!d||!$('#hp'))return;
@@ -274,9 +321,25 @@ function updateLive(){
   $('#sc').innerHTML=sc&&sc.s!=null?esc(f(sc.s,1))+'<small> / 10</small>':'—';
   $('#mk').style.left=(sc&&sc.s!=null?sc.s*10:50)+'%';
   const hv=$('#hv');hv.textContent=v||'Not enough data';hv.className='badge b-'+(v||'n');
-  $('#scn').textContent=sc&&sc.n?'Based on '+sc.n+' of 9 indicators'+(sc.n<6?'. Several are missing, so treat it with extra caution.':'.'):'';
+  $('#scn').textContent=sc&&sc.n?'Based on '+sc.n+' of 11 indicators'+(sc.n<7?'. Several are missing, so treat it with extra caution.':'.'):'';
   let last='';
   $('#sct').innerHTML=sc?CATS.map(([cat])=>{const xs=sc.it.filter(x=>x.cat===cat);if(!xs.length)return'';return `<tr><td class="cat" colspan="4">${cat}</td></tr>`+xs.map(x=>`<tr><td>${esc(x.l)} ${ib(x.k)}</td><td class="n">${esc(x.v)}</td><td>${esc(x.w)}</td><td class="n ${x.p>0?'up':x.p<0?'dn':''}">${x.p>0?'+':''}${x.p}</td></tr>`).join('')}).join(''):'';
+}
+const ago=t=>{const s=(Date.now()/1000-t);return s<3600?Math.max(1,Math.round(s/60))+' min ago':s<86400?Math.round(s/3600)+' h ago':Math.round(s/86400)+' d ago'};
+function renderExtras(){
+  const d=S.data[S.sel];if(!d)return;const pe=$('#peers'),ea=$('#earn'),nw=$('#news');if(!pe)return;
+  const need='<p class="muted">Connect live data to see this.</p>',wait='<p class="muted">Loading…</p>';
+  if(!live()){pe.innerHTML=ea.innerHTML=nw.innerHTML=need;return}
+  if(!d.peers)pe.innerHTML=wait;else if(!d.peers.rows.length)pe.innerHTML='<p class="muted">No competitors listed for this stock.</p>';
+  else{const P=d.peers,m=d.m,row=(c,s,a,b,x,y,add)=>`<tr class="${c}"><td>${add?`<a href="#" class="add" data-add="${esc(s)}">${esc(s)} +</a>`:esc(s)}</td><td class="n">${a}</td><td class="n">${b}</td><td class="n">${x}</td><td class="n">${y}</td></tr>`,pc=v=>v!=null?f(v)+'%':'—';
+    const r=m.pe>0&&P.pe>0?m.pe/P.pe:null;
+    pe.innerHTML=`<p style="margin:0 0 8px">${r?(r<0.9?'Cheaper':r>1.1?'More expensive':'Priced in line')+' than its competitors on P/E: '+esc(f(m.pe))+' vs a median of '+esc(f(P.pe))+'.':'Not enough data to compare P/E.'}</p>
+    <div class="scroll"><table><thead><tr><th>Ticker</th><th style="text-align:right">P/E</th><th style="text-align:right">P/FCF</th><th style="text-align:right">Margin</th><th style="text-align:right">ROE</th></tr></thead><tbody>
+    ${row('me',S.sel,f(m.pe),f(m.pfcf),pc(m.margin),pc(m.roe))}${P.rows.map(x=>row('',x.s,f(x.pe),f(x.pfcf),pc(x.margin),pc(x.roe),!S.list.includes(x.s))).join('')}${row('medr','Median',f(P.pe),f(P.pfcf),pc(P.margin),pc(P.roe))}</tbody></table></div><p class="note">Tap a ticker with + to add it to your watchlist.</p>`}
+  if(!d.earn)ea.innerHTML=wait;else{const n=d.earn.next,days=n?Math.ceil((new Date(n.date)-new Date(ymd(new Date())))/864e5):null;
+    ea.innerHTML=(n?`<div class="next"><span class="muted">Next report</span><span class="big">${esc(new Date(n.date).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}))}</span><span>${days===0?'today':'in '+days+' day'+(days===1?'':'s')}${n.hour==='bmo'?', before the market opens':n.hour==='amc'?', after the market closes':''}${n.epsEstimate!=null?' · EPS estimate $'+esc(f(n.epsEstimate,2)):''}</span></div>`:'<p class="muted">No report date announced in the next five months.</p>')
+    +(d.earn.past.length?`<div class="chips">${d.earn.past.map(x=>{const b=num(x.actual)!==null&&num(x.estimate)!==null?x.actual>=x.estimate:null;return `<div class="chip ${b===true?'beat':b===false?'miss':''}"><span class="muted">${esc(x.period||'')}</span><b class="${b?'up':b===false?'dn':''}">${b===true?'Beat':b===false?'Missed':'—'}</b>$${esc(f(x.actual,2))} vs $${esc(f(x.estimate,2))}</div>`}).join('')}</div><p class="note">Actual EPS vs analysts’ estimate for the last four quarters.</p>`:'')}
+  if(!d.news)nw.innerHTML=wait;else nw.innerHTML=d.news.length?`<ul class="news">${d.news.map(x=>`<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.headline)}</a><div class="muted">${esc(x.source||'')} · ${esc(ago(x.datetime))}</div></li>`).join('')}</ul>`:'<p class="muted">No news in the last week.</p>';
 }
 let ro;
 function drawChart(){
@@ -306,12 +369,24 @@ function drawChart(){
   ro=new ResizeObserver(draw);ro.observe(s);
 }
 
-async function select(sym){S.sel=sym;renderList();if(!S.data[sym]||(live()&&!S.data[sym].loaded)){$('#detail').innerHTML='<p class="muted">Loading…</p>';try{await loadFull(sym)}catch(e){S.err=e.message;stamp()}}renderList();renderDetail()}
+async function select(sym){S.sel=sym;renderList();if(!S.data[sym]||(live()&&!S.data[sym].loaded)){$('#detail').innerHTML='<p class="muted">Loading…</p>';try{await loadFull(sym)}catch(e){S.err=e.message;stamp()}}renderList();renderDetail();extrasFor(sym)}
+async function extrasFor(sym){if(!live()||!S.data[sym]||!S.data[sym].loaded)return;
+  const d=S.data[sym];if(!d.earn||Date.now()-d.earn.t>6e5){try{await loadNews(sym)}catch(e){}}
+  try{await loadPeers(sym)}catch(e){}
+  if(S.sel===sym)renderExtras();if(S.sel===sym)updateLive();renderList()}
+function softRender(){const a=document.activeElement;if(a&&a.closest&&a.closest('#detail .calc')){updateLive();renderExtras();return}const y=scrollY;renderDetail();scrollTo(0,y)}
+let lastFull=0,busy=false;
+async function fullRefresh(){if(!live()||busy)return;busy=true;lastFull=Date.now();
+  for(const sym of S.list){try{await loadFull(sym)}catch(e){}}
+  renderList();softRender();stamp();
+  for(const sym of [S.sel,...S.list.filter(x=>x!==S.sel)]){if(!sym)continue;if(sym===S.sel){const d=S.data[sym];if(d)d.earn=null}await extrasFor(sym)}
+  busy=false}
 async function loadAll(){
   const errs=[];
   for(const sym of S.list){try{await loadFull(sym)}catch(e){errs.push(e.message);S.data[sym]={name:'Couldn\u2019t load',q:{},m:{},rec:null};if(/rejected the key|reach Finnhub/.test(e.message))break}}
   if(errs.length)S.err=errs[0]+(errs.length>1?' (+'+(errs.length-1)+' more)':'');
-  stamp();renderList();renderDetail();
+  stamp();renderList();renderDetail();lastFull=Date.now();
+  if(live()){busy=true;for(const sym of [S.sel,...S.list.filter(x=>x!==S.sel)])if(sym)await extrasFor(sym);busy=false}
 }
 function addSym(sym){sym=sym.toUpperCase();if(!S.list.includes(sym)){S.list.push(sym);store.set('ss.list',S.list)}$('#res').innerHTML='';$('#q').value='';select(sym)}
 
@@ -331,7 +406,7 @@ try{const qk=new URLSearchParams(location.search).get('key');if(qk){S.key=qk.rep
 $('#list').addEventListener('keydown',e=>{if(e.key==='Enter'){const li=e.target.closest('li[data-s]');if(li)select(li.dataset.s)}});
 $('#detail').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const dc=dcfOf(S.sel),v=parseFloat(e.target.value);dc[k]=isFinite(v)?v:null;
   const o=document.getElementById('o-'+k);if(o)o.textContent=e.target.value+'%';store.set('ss.dcf',S.dcf);updateLive();renderList()});
-$('#detail').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;S.chart=b.dataset.c;for(const x of document.querySelectorAll('#ctabs button'))x.setAttribute('aria-pressed',x===b);drawChart()});
+$('#detail').addEventListener('click',e=>{const a=e.target.closest('[data-add]');if(a){e.preventDefault();addSym(a.dataset.add);return}const b=e.target.closest('[data-c]');if(!b)return;S.chart=b.dataset.c;for(const x of document.querySelectorAll('#ctabs button'))x.setAttribute('aria-pressed',x===b);drawChart()});
 let tmr;$('#q').addEventListener('input',e=>{clearTimeout(tmr);const q=e.target.value.trim();if(!q){$('#res').innerHTML='';return}
   tmr=setTimeout(async()=>{let items=[];
     if(live()){try{const r=await api('search',{q});items=(r.result||[]).filter(x=>!x.symbol.includes('.')).slice(0,6).map(x=>({s:x.symbol,n:x.description}))}catch(err){S.err=err.message;stamp()}}
@@ -349,7 +424,12 @@ $('#keyTest').addEventListener('click',async()=>{const raw=$('#keyIn').value.rep
   m.textContent='\u274c Finnhub rejected it ('+raw.length+' characters). '+out.join(' · ')+'. Copy the code from the API Key box at the top of finnhub.io/dashboard, not the webhook secret.'});
 $('#keyClear').addEventListener('click',()=>{S.key='';store.set('ss.key','');S.data={};S.dcf={};store.set('ss.dcf',{});$('#keybox').classList.remove('on');loadAll()});
 $('#refBtn').addEventListener('click',()=>{live()?refreshQuotes():loadAll()});
-setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
+setInterval(()=>{if(live()&&!document.hidden&&!busy)refreshQuotes()},30000);
+setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
+// the app updates itself when a new version is published
+const APPV=6;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);if(m&&+m[1]>APPV)location.reload()}catch(e){}}
+setInterval(checkVersion,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
 if(!S.key)$('#keybox').classList.add('on');
 loadAll();
 }
