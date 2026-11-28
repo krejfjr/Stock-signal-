@@ -87,7 +87,8 @@ details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;alig
   <div style="max-width:640px">
     <h3>Connect live data</h3>
     <p class="muted" style="margin:0 0 10px">Get a free key at <a href="https://finnhub.io/register">finnhub.io/register</a>, paste it here and press Save. It is stored only on this device, never on the website.</p>
-    <div class="row"><div style="flex:1 1 240px"><input type="password" id="keyIn" placeholder="Finnhub API key" autocomplete="off"></div><button class="pri" id="keySave">Save</button><button id="keyClear">Use sample data</button></div>
+    <div class="row"><div style="flex:1 1 240px"><input type="password" id="keyIn" placeholder="Finnhub API key" autocomplete="off"></div><button class="pri" id="keySave">Save</button><button id="keyTest">Test key</button><button id="keyClear">Use sample data</button></div>
+    <p class="muted" id="keyMsg" style="margin:10px 0 0" aria-live="polite"></p>
   </div>
 </div>
 <main class="band"><div class="wrap">
@@ -100,7 +101,7 @@ details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;alig
   </aside>
   <section id="detail"></section>
 </div></main>
-<footer class="band muted" style="border-top:1px solid var(--line)">Scores come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Free Finnhub data covers mainly US-listed stocks.</footer>
+<footer class="band muted" style="border-top:1px solid var(--line)">Scores come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Free Finnhub data covers mainly US-listed stocks. Version 3.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script>
 {
@@ -151,24 +152,28 @@ const S={key:store.get('ss.key',''),list:store.get('ss.list',['MU','NVDA','AAPL'
 S.sel=S.list[0]||null;
 const live=()=>!!S.key;
 
+const sym403=s=>(s?s+' isn\u2019t':'This isn\u2019t')+' available on the free Finnhub plan.';
 async function api(path,params={}){
   const u=new URL('https://finnhub.io/api/v1/'+path);
   for(const k in params)u.searchParams.set(k,params[k]);
   const k=S.key;u.searchParams.set('token',k);
   let r;try{r=await fetch(u)}catch(e){throw new Error('Couldn\u2019t reach Finnhub. Check your internet connection, then press Refresh.')}
   if(r.status===401&&KEYS.includes(k)&&KEYS.indexOf(k)<KEYS.length-1){if(S.key===k){S.key=KEYS[KEYS.indexOf(k)+1];store.set('ss.key',S.key)}return api(path,params)}
-  if(r.status===401)throw new Error('That API key was rejected. Check it and save again.');
+  if(r.status===401||r.status===403){let t='';try{t=(await r.json()).error||''}catch(e){}
+    if(r.status===401||/api key/i.test(t))throw new Error('Finnhub rejected the key ending \u2026'+k.slice(-4)+' ('+k.length+' characters'+(k.length!==20?'; Finnhub keys are 20':'')+'). '+(t?'Finnhub says: "'+t+'"':''));
+    throw new Error(sym403(params.symbol)+(t?' Finnhub says: "'+t+'"':''))}
   if(r.status===429)throw new Error('Rate limit reached (60 calls a minute). Waiting before the next refresh.');
-  if(r.status===403)throw new Error('This stock is not covered by the free Finnhub plan.');
   if(!r.ok)throw new Error('Data request failed ('+r.status+').');
   return r.json();
 }
 const series=a=>Array.isArray(a)?a.filter(x=>num(x.v)!==null&&x.period).map(x=>({t:new Date(x.period),v:x.v})).sort((a,b)=>a.t-b.t).slice(-40):[];
 async function loadFull(sym){
   if(!live()){S.data[sym]=DEMO[sym]?structuredClone(DEMO[sym]):{name:sym,q:{},m:{},rec:null};return}
-  const [q,mt,p,rc]=await Promise.all([api('quote',{symbol:sym}),api('stock/metric',{symbol:sym,metric:'all'}),api('stock/profile2',{symbol:sym}),api('stock/recommendation',{symbol:sym}).catch(()=>[])]);
+  const q=await api('quote',{symbol:sym});
+  const [mt,p,rc]=await Promise.all([api('stock/metric',{symbol:sym,metric:'all'}).catch(()=>({})),api('stock/profile2',{symbol:sym}).catch(()=>({})),api('stock/recommendation',{symbol:sym}).catch(()=>[])]);
+  if(!q||(!q.c&&!q.pc))throw new Error(sym+' wasn\u2019t found on Finnhub. Check the ticker.');
   const M=(mt&&mt.metric)||{},Q=(mt&&mt.series&&mt.series.quarterly)||{},r0=Array.isArray(rc)&&rc[0];
-  S.data[sym]={name:p.name||sym,q:{c:num(q.c),dp:num(q.dp)},
+  S.data[sym]={name:(p&&p.name)||sym,q:{c:num(q.c),dp:num(q.dp)},
     m:{pe:num(M.peTTM??M.peBasicExclExtraTTM??M.peExclExtraTTM),eps:num(M.epsTTM??M.epsBasicExclExtraItemsTTM??M.epsExclExtraItemsTTM),
        epsG:num(M.epsGrowth5Y??M.epsGrowthTTMYoy),pfcf:num(M.pfcfShareTTM),margin:num(M.netProfitMarginTTM),roe:num(M.roeTTM),de:num(M['totalDebt/totalEquityQuarterly']),
        hi:num(M['52WeekHigh']),lo:num(M['52WeekLow']),mcap:num(p.marketCapitalization),ps:num(M.psTTM),div:num(M.dividendYieldIndicatedAnnual),mom:num(M['26WeekPriceReturnDaily'])},
@@ -179,7 +184,7 @@ async function refreshQuotes(){
   if(!live())return;
   for(const sym of S.list){
     try{const q=await api('quote',{symbol:sym});if(S.data[sym]){S.data[sym].q.c=num(q.c);S.data[sym].q.dp=num(q.dp)}}
-    catch(e){S.err=e.message;break}
+    catch(e){S.err=e.message;if(/rejected the key|reach Finnhub|Rate limit/.test(e.message))break}
   }
   stamp();renderList();updateLive();
 }
@@ -200,7 +205,7 @@ function intrinsic(d){
 const CATS=[['Value',0.40],['Quality',0.25],['Safety',0.15],['Sentiment',0.20]];
 const band=(v,cuts,pts)=>{for(let i=0;i<cuts.length;i++)if(v<cuts[i])return pts[i];return pts[pts.length-1]};
 function score(sym){
-  const d=S.data[sym];if(!d)return null;const m=d.m,c=d.q.c,it=[];
+  const d=S.data[sym];if(!d||!d.q||!d.q.c)return null;const m=d.m,c=d.q.c,it=[];
   const add=(cat,k,l,v,p,w)=>it.push({cat,k,l,v,p,w});
   if(m.pe!==null)add('Value','pe','P/E',f(m.pe),m.pe<=0?-2:band(m.pe,[15,25,40],[2,1,-1,-2]),m.pe<=0?'Loss-making':m.pe<15?'Cheap on earnings':m.pe<25?'About market average':m.pe<40?'Expensive':'Very expensive');
   else if(m.eps!==null&&m.eps<0)add('Value','pe','P/E','n/a',-2,'Company is losing money');
@@ -302,7 +307,9 @@ function drawChart(){
 
 async function select(sym){S.sel=sym;renderList();if(!S.data[sym]||(live()&&!S.data[sym].loaded)){$('#detail').innerHTML='<p class="muted">Loading…</p>';try{await loadFull(sym)}catch(e){S.err=e.message;stamp()}}renderList();renderDetail()}
 async function loadAll(){
-  for(const sym of S.list){try{await loadFull(sym)}catch(e){S.err=e.message;break}}
+  const errs=[];
+  for(const sym of S.list){try{await loadFull(sym)}catch(e){errs.push(e.message);S.data[sym]={name:'Couldn\u2019t load',q:{},m:{},rec:null};if(/rejected the key|reach Finnhub/.test(e.message))break}}
+  if(errs.length)S.err=errs[0]+(errs.length>1?' (+'+(errs.length-1)+' more)':'');
   stamp();renderList();renderDetail();
 }
 function addSym(sym){sym=sym.toUpperCase();if(!S.list.includes(sym)){S.list.push(sym);store.set('ss.list',S.list)}$('#res').innerHTML='';$('#q').value='';select(sym)}
@@ -331,7 +338,13 @@ let tmr;$('#q').addEventListener('input',e=>{clearTimeout(tmr);const q=e.target.
     $('#res').innerHTML=items.map(x=>`<li data-a="${esc(x.s)}" tabindex="0"><b>${esc(x.s)}</b> · ${esc(x.n)}</li>`).join('')||'<li class="muted">No matches</li>'},350)});
 $('#res').addEventListener('click',e=>{const li=e.target.closest('[data-a]');if(li)addSym(li.dataset.a)});
 $('#keyBtn').addEventListener('click',()=>{$('#keybox').classList.toggle('on');$('#keyIn').value=S.key});
-$('#keySave').addEventListener('click',()=>{const raw=$('#keyIn').value.replace(/\s/g,'');KEYS=raw.length===40?[raw.slice(20),raw.slice(0,20)]:[];S.key=KEYS[0]||raw;store.set('ss.key',S.key);S.data={};S.dcf={};store.set('ss.dcf',{});$('#keybox').classList.remove('on');$('#status').textContent='Loading live data…';loadAll()});
+$('#keySave').addEventListener('click',()=>{const raw=$('#keyIn').value.replace(/[^A-Za-z0-9]/g,'');KEYS=raw.length===40?[raw.slice(20),raw.slice(0,20)]:[];S.key=KEYS[0]||raw;store.set('ss.key',S.key);S.data={};S.dcf={};store.set('ss.dcf',{});$('#keybox').classList.remove('on');$('#status').textContent='Loading live data…';loadAll()});
+$('#keyTest').addEventListener('click',async()=>{const raw=$('#keyIn').value.replace(/[^A-Za-z0-9]/g,''),m=$('#keyMsg');if(!raw){m.textContent='Paste your key first.';return}
+  const tries=raw.length===40?[raw.slice(0,20),raw.slice(20)]:[raw];m.textContent='Testing…';const out=[];
+  for(const k of tries){try{const r=await fetch('https://finnhub.io/api/v1/quote?symbol=AAPL&token='+encodeURIComponent(k));let j=null,b='';try{j=await r.json();b=JSON.stringify(j).slice(0,80)}catch(e){}
+    if(r.ok&&j&&num(j.c)){m.textContent='\u2705 Key ending \u2026'+k.slice(-4)+' works. Apple is $'+f(j.c,2)+'. Press Save.';$('#keyIn').value=k;return}
+    out.push('\u2026'+k.slice(-4)+': HTTP '+r.status+' '+b)}catch(e){m.textContent='\u274c Couldn\u2019t reach Finnhub at all. If this page is open inside another app, open it in Safari instead.';return}}
+  m.textContent='\u274c Finnhub rejected it ('+raw.length+' characters). '+out.join(' · ')+'. Copy the code from the API Key box at the top of finnhub.io/dashboard, not the webhook secret.'});
 $('#keyClear').addEventListener('click',()=>{S.key='';store.set('ss.key','');S.data={};S.dcf={};store.set('ss.dcf',{});$('#keybox').classList.remove('on');loadAll()});
 $('#refBtn').addEventListener('click',()=>{live()?refreshQuotes():loadAll()});
 setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
