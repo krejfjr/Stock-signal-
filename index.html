@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Stock Signal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a sharp markets desk — plain words, every abbreviation explained on tap
+   IDEA: a stock page from a financial newspaper's data desk
+   PICTURE: the score out of 10 on a coloured scale, then P/E history and a live DCF calculator
+   COLOUR and TYPE: white, ink, red #e3120b accent, slate #2e6f8e; Source Serif 4 titles, Inter body
+   LAYOUT: watchlist column + detail column; stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#eef2f4);--mut:light-dark(#5b6670,#9aa8b1);--pan:light-dark(#e3ecf0,#1a272e);--line:light-dark(#d5dde2,#2a3a43);--red:#e3120b;--sl:light-dark(#2e6f8e,#6fb3d4);--buy:light-dark(#1d7a45,#4cc282);--sell:light-dark(#c40f09,#ff6a63)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,44px)}h2{font-size:clamp(26px,4vw,36px)}h3{font-size:21px;margin-bottom:10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
+.top{border-top:6px solid var(--red);display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between;border-bottom:1px solid var(--line)}
+.muted{color:var(--mut);font-size:14px}
+button,input{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--pan);color:var(--ink);cursor:pointer}
+button.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sl);outline-offset:2px}
+input[type=text],input[type=password]{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+.i{min-height:0;width:22px;height:22px;padding:0;border-radius:50%;font:italic 600 13px/1 Georgia,serif;background:transparent;border:1.5px solid var(--sl);color:var(--sl);display:inline-grid;place-items:center;vertical-align:middle;position:relative;flex:none}
+.i::after{content:"";position:absolute;inset:-11px}
+#tip{position:absolute;z-index:20;width:min(320px,calc(100vw - 24px));background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:10px;font-size:14px;line-height:1.5;box-shadow:0 8px 24px #0004;display:none}
+#tip.on{display:block}#tip b{display:block;font-size:15px;margin-bottom:4px}#tip p{margin:0}#tip p+p{margin-top:6px;opacity:.85}
+.keybox{background:var(--pan);display:none}.keybox.on{display:block}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.wrap{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:32px}
+@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.list{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid var(--line)}
+.list li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 6px;border-bottom:1px solid var(--line);cursor:pointer}
+.list li.sel{background:var(--pan);box-shadow:inset 4px 0 var(--red)}
+.sym{font-weight:600}.nm{font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.px{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.up{color:var(--buy)}.dn{color:var(--sell)}
+.badge{font-size:13px;font-weight:600;padding:3px 9px;border-radius:99px;color:#fff;white-space:nowrap;font-variant-numeric:tabular-nums}
+.b-Buy{background:var(--buy)}.b-Hold{background:var(--sl)}.b-Sell{background:var(--sell)}.b-n{background:var(--mut)}
+.x{min-height:36px;padding:0 10px;font-size:13px}
+.res{list-style:none;padding:0;margin:6px 0 0}.res li{padding:10px 6px;border-bottom:1px solid var(--line);cursor:pointer;font-size:15px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px 32px;align-items:end;padding-bottom:20px;border-bottom:1px solid var(--line)}
+@media(max-width:640px){.hero{grid-template-columns:minmax(0,1fr)}}
+.big{font-family:"Source Serif 4",Georgia,serif;font-size:clamp(40px,7vw,60px);line-height:1;font-variant-numeric:tabular-nums}
+.gauge{background:var(--pan);border-radius:12px;padding:16px 18px}
+.gauge .big{font-size:clamp(48px,8vw,68px)}.gauge .big small{font-size:.4em;color:var(--mut)}
+.scale{position:relative;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--sell) 0 35%,var(--sl) 35% 65%,var(--buy) 65%);margin:14px 0 6px}
+.scale i{position:absolute;top:-6px;width:6px;height:26px;margin-left:-3px;border-radius:3px;background:var(--ink);box-shadow:0 0 0 2px var(--pan)}
+@media(prefers-reduced-motion:no-preference){.scale i{transition:left .4s}}
+.ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
+.grp{margin:22px 0 6px;font-size:13px;font-weight:600;color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));padding:1px 0 0 1px}
+.grid div{background:var(--bg);padding:10px 12px;border:1px solid var(--line);margin:-1px 0 0 -1px}.grid b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.grid span{font-size:13px;color:var(--mut);display:flex;align-items:center;gap:6px}
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;background:var(--pan);padding:18px;border-radius:12px}
+@media(max-width:600px){.calc{grid-template-columns:minmax(0,1fr)}}
+.sl label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;margin-top:12px}.sl label span{display:flex;align-items:center;gap:6px}
+.sl input[type=range]{width:100%;accent-color:var(--red);height:32px}
+.sl input[type=number]{width:120px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:0 10px;margin-top:4px}
+.out .big{font-size:clamp(44px,8vw,64px)}
+.bar{display:grid;grid-template-columns:6.5em minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.bar i{display:block;height:20px;border-radius:4px;background:var(--sl)}.bar i.r{background:var(--red)}.bar em{font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.tabs button{min-height:38px}.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.fig{position:relative;min-height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.stackbar{display:flex;height:22px;border-radius:4px;overflow:hidden;margin:8px 0}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:500}td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.cat{font-size:13px;font-weight:600;color:var(--mut);padding-top:16px}
+section.blk{margin-top:32px}
+.note{font-size:13px;color:var(--mut);margin-top:8px}
+details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.stack td.cat{padding-inline-start:0}.stack td.cat::before{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band top">
+  <div><h1>Stock Signal</h1><div class="muted" id="status">Sample data. Add a free Finnhub key for live prices.</div></div>
+  <div class="row"><button id="keyBtn">API key</button><button id="refBtn">Refresh</button></div>
+</header>
+<div class="band keybox" id="keybox">
+  <div style="max-width:640px">
+    <h3>Connect live data</h3>
+    <p class="muted" style="margin:0 0 10px">Get a free key at <a href="https://finnhub.io/register">finnhub.io/register</a>, paste it here and press Save. It is stored only on this device, never on the website.</p>
+    <div class="row"><div style="flex:1 1 240px"><input type="password" id="keyIn" placeholder="Finnhub API key" autocomplete="off"></div><button class="pri" id="keySave">Save</button><button id="keyClear">Use sample data</button></div>
+  </div>
+</div>
+<main class="band"><div class="wrap">
+  <aside>
+    <h3>Watchlist</h3>
+    <input type="text" id="q" placeholder="Search a company or ticker" autocomplete="off" aria-label="Search stocks">
+    <ul class="res" id="res"></ul>
+    <ul class="list" id="list"></ul>
+    <p class="note">Badges show each stock's score out of 10. Prices refresh every 30 seconds while the page is open.</p>
+  </aside>
+  <section id="detail"></section>
+</div></main>
+<footer class="band muted" style="border-top:1px solid var(--line)">Scores come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Free Finnhub data covers mainly US-listed stocks.</footer>
+<div id="tip" role="dialog" aria-live="polite"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>(typeof v==='number'&&isFinite(v))?v:null;
+const f=(v,d=1)=>num(v)===null?'—':v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+const G={
+ score:['Score out of 10','Combines nine indicators in four groups: value, quality, safety and sentiment. 6.5 or more is Buy, 3.5 or less is Sell, anything between is Hold.','Each group counts for a fixed share, so four similar valuation numbers can’t drown out everything else.'],
+ pe:['P/E (price-to-earnings)','Share price ÷ earnings per share. How many years of today’s profit you pay for each share.','Under 15 is cheap, 15–25 is about average, over 25 is expensive, unless profits are growing fast.'],
+ eps:['EPS (earnings per share)','Net profit ÷ number of shares. The profit belonging to each share.','Its size means nothing on its own. What matters is whether it grows over time.'],
+ epsg:['EPS growth','How fast earnings per share have grown each year, usually over the last five years.','Steady growth of 10% or more a year is a strong sign.'],
+ peg:['PEG (P/E-to-growth)','P/E ÷ EPS growth rate. Adjusts the P/E for how fast the company is growing.','Under 1 is attractive, 1–2 is fair, over 2 is pricey. Growth is capped at 50% here so one boom year can’t distort it.'],
+ pfcf:['Price / FCF (price-to-free-cash-flow)','Share price ÷ free cash flow per share. Free cash flow is the cash left after running and investing in the business.','Harder to flatter than profit. Under 15 is cheap, over 30 is expensive.'],
+ ps:['Price / sales','Share price ÷ revenue per share. Useful for companies that don’t make a profit yet.','Over 10 means the market expects a lot of future growth.'],
+ margin:['Net margin','Net profit as a % of revenue. How many cents of each dollar of sales become profit.','Over 20% is excellent. Supermarkets make about 3%, software firms often 25% or more.'],
+ roe:['ROE (return on equity)','Net profit ÷ shareholders’ equity. How well the company turns shareholders’ money into profit.','Over 15% is good, over 25% is excellent. Very high debt can inflate it.'],
+ de:['Debt / equity','Total debt ÷ shareholders’ equity. How much the company relies on borrowing.','Under 1 is comfortable, over 2 is risky, especially if profits fall.'],
+ mcap:['Market cap (market capitalisation)','Share price × number of shares. What the stock market values the whole company at.',''],
+ hi:['52-week high and low','The highest and lowest share price over the past year.',''],
+ div:['Dividend yield','Yearly dividend ÷ share price. The cash paid to you each year as a % of the price.',''],
+ mom:['6-month momentum','How much the share price has risen or fallen over the past 26 weeks.','Stocks that have been rising tend to keep rising for a while, and fallers keep falling. It’s a short-term signal only.'],
+ an:['Analyst ratings','How many professional analysts covering the stock say buy, hold or sell.','Useful as a crowd view, but analysts are often too optimistic.'],
+ dcf:['DCF (discounted cash flow)','Estimates what a share is worth today by adding up all its future cash flows, shrunk back to today’s money.','If the DCF value is well above the price, the stock may be undervalued, but only if your assumptions are right.'],
+ fcf:['Free cash flow per share','Operating cash flow minus capital spending, divided by the number of shares. The starting point of the DCF.',''],
+ g1:['Growth, years 1–5','How fast you expect free cash flow to grow each year for the next five years.',''],
+ g2:['Growth, years 6–10','Growth for years 6 to 10. Usually lower, as companies mature.',''],
+ r:['Discount rate (r)','The yearly return you want for the risk you take. Higher for riskier companies: about 8–9% for stable giants, 11–14% for volatile ones.','A higher rate gives a lower value.'],
+ tg:['Terminal growth','How fast cash flow grows forever after year 10. Keep it at or below long-run economic growth, about 2–3%.',''],
+ nc:['Net cash per share','Cash minus debt, divided by the number of shares. Added on top because you get the company’s cash too.',''],
+ ttm:['TTM (trailing twelve months)','The last four reported quarters added together, so the figure is always a full year.',''],
+ hist:['P/E history','The company’s P/E at the end of each quarter. Comparing today with its own history shows whether it is cheap or expensive by its own standards.','The dashed line is the median over the period shown.']
+};
+const ib=k=>`<button class="i" data-g="${k}" aria-label="What is ${esc(G[k][0])}?">i</button>`;
+
+// Sample data: late-November 2026 figures gathered in our chat; unknowns left blank
+const DEMO={
+ MU:{name:'Micron Technology',q:{c:646.95,dp:7.60},m:{pe:8.7,eps:74.33,epsG:879,pfcf:11.7,margin:63.8,roe:null,de:null,hi:1255,lo:221.69,mcap:731800,ps:5.6,div:0.09,mom:null},rec:{sb:0,b:29,h:1,s:0,ss:0},dcf:{f:55.1,g1:10,g2:5,r:12,tg:3,nc:53}},
+ NVDA:{name:'NVIDIA',q:{c:150.49,dp:0.80},m:{pe:16.2,eps:9.3,epsG:100,pfcf:24.4,margin:56,roe:null,de:null,hi:null,lo:null,mcap:3634000,mom:-25},rec:null,dcf:{f:6.17,g1:20,g2:8,r:11,tg:3,nc:1}},
+ AAPL:{name:'Apple',q:{c:356,dp:0.83},m:{pe:39.6,eps:8.98,epsG:20,pfcf:38.1,margin:27.6,roe:null,de:null,hi:356.27,lo:null,mcap:5187000,mom:null},rec:null,dcf:{f:9.33,g1:7,g2:5,r:9,tg:3,nc:3.9}},
+ SPCX:{name:'SpaceX',q:{c:147,dp:4.07},m:{pe:null,eps:-0.68,epsG:null,pfcf:-50.9,margin:null,roe:null,de:null,hi:225.64,lo:104.83,mcap:1996000,mom:null},rec:null,dcf:{f:-2.89,g1:10,g2:5,r:12,tg:3,nc:3.75}},
+ ANT:{name:'Anthropic',q:{c:91.88,dp:10.98},m:{pe:null,eps:-9,epsG:null,pfcf:null,margin:-343,roe:null,de:null,hi:115.10,lo:73.85,mcap:1130000,ps:32,mom:null},rec:null,dcf:{f:null,g1:10,g2:5,r:12,tg:3,nc:0}}
+};
+let KEYS=[];
+const S={key:store.get('ss.key',''),list:store.get('ss.list',['MU','NVDA','AAPL','SPCX','ANT']),sel:null,data:{},dcf:store.get('ss.dcf',{}),err:'',chart:'pe'};
+S.sel=S.list[0]||null;
+const live=()=>!!S.key;
+
+async function api(path,params={}){
+  const u=new URL('https://finnhub.io/api/v1/'+path);
+  for(const k in params)u.searchParams.set(k,params[k]);
+  const k=S.key;u.searchParams.set('token',k);
+  let r;try{r=await fetch(u)}catch(e){throw new Error('Couldn\u2019t reach Finnhub. Check your internet connection, then press Refresh.')}
+  if(r.status===401&&KEYS.includes(k)&&KEYS.indexOf(k)<KEYS.length-1){if(S.key===k){S.key=KEYS[KEYS.indexOf(k)+1];store.set('ss.key',S.key)}return api(path,params)}
+  if(r.status===401)throw new Error('That API key was rejected. Check it and save again.');
+  if(r.status===429)throw new Error('Rate limit reached (60 calls a minute). Waiting before the next refresh.');
+  if(r.status===403)throw new Error('This stock is not covered by the free Finnhub plan.');
+  if(!r.ok)throw new Error('Data request failed ('+r.status+').');
+  return r.json();
+}
+const series=a=>Array.isArray(a)?a.filter(x=>num(x.v)!==null&&x.period).map(x=>({t:new Date(x.period),v:x.v})).sort((a,b)=>a.t-b.t).slice(-40):[];
+async function loadFull(sym){
+  if(!live()){S.data[sym]=DEMO[sym]?structuredClone(DEMO[sym]):{name:sym,q:{},m:{},rec:null};return}
+  const [q,mt,p,rc]=await Promise.all([api('quote',{symbol:sym}),api('stock/metric',{symbol:sym,metric:'all'}),api('stock/profile2',{symbol:sym}),api('stock/recommendation',{symbol:sym}).catch(()=>[])]);
+  const M=(mt&&mt.metric)||{},Q=(mt&&mt.series&&mt.series.quarterly)||{},r0=Array.isArray(rc)&&rc[0];
+  S.data[sym]={name:p.name||sym,q:{c:num(q.c),dp:num(q.dp)},
+    m:{pe:num(M.peTTM??M.peBasicExclExtraTTM??M.peExclExtraTTM),eps:num(M.epsTTM??M.epsBasicExclExtraItemsTTM??M.epsExclExtraItemsTTM),
+       epsG:num(M.epsGrowth5Y??M.epsGrowthTTMYoy),pfcf:num(M.pfcfShareTTM),margin:num(M.netProfitMarginTTM),roe:num(M.roeTTM),de:num(M['totalDebt/totalEquityQuarterly']),
+       hi:num(M['52WeekHigh']),lo:num(M['52WeekLow']),mcap:num(p.marketCapitalization),ps:num(M.psTTM),div:num(M.dividendYieldIndicatedAnnual),mom:num(M['26WeekPriceReturnDaily'])},
+    hist:{pe:series(Q.peTTM||Q.pe),eps:series(Q.epsTTM||Q.eps),margin:series(Q.netMargin)},
+    rec:r0?{sb:r0.strongBuy||0,b:r0.buy||0,h:r0.hold||0,s:r0.sell||0,ss:r0.strongSell||0,period:r0.period}:null,loaded:Date.now()};
+}
+async function refreshQuotes(){
+  if(!live())return;
+  for(const sym of S.list){
+    try{const q=await api('quote',{symbol:sym});if(S.data[sym]){S.data[sym].q.c=num(q.c);S.data[sym].q.dp=num(q.dp)}}
+    catch(e){S.err=e.message;break}
+  }
+  stamp();renderList();updateLive();
+}
+function stamp(){$('#status').textContent=S.err?S.err:(live()?'Live via Finnhub · updated '+new Date().toLocaleTimeString('en-GB'):'Sample data from late November 2026. Add a free Finnhub key for live prices.');S.err=''}
+
+function dcfOf(sym){
+  if(!S.dcf[sym]){const d=S.data[sym],base=DEMO[sym]&&!live()?DEMO[sym].dcf:null;
+    const c=d&&d.q.c,pf=d&&d.m.pfcf;
+    S.dcf[sym]=base?{...base}:{f:(c&&pf)?+(c/pf).toFixed(2):null,g1:10,g2:5,r:10,tg:3,nc:0}}
+  return S.dcf[sym];
+}
+function intrinsic(d){
+  const {f:fc,g1,g2,r,tg,nc}=d;if(!(fc>0)||r<=tg)return null;
+  let x=fc,pv=0;for(let t=1;t<=10;t++){x*=1+(t<=5?g1:g2)/100;pv+=x/(1+r/100)**t}
+  const tv=x*(1+tg/100)/((r-tg)/100);return{v:pv+tv/(1+r/100)**10+(nc||0),pv,ptv:tv/(1+r/100)**10};
+}
+// 9 indicators in 4 groups; each scores -2..+2, groups are averaged, then weighted
+const CATS=[['Value',0.40],['Quality',0.25],['Safety',0.15],['Sentiment',0.20]];
+const band=(v,cuts,pts)=>{for(let i=0;i<cuts.length;i++)if(v<cuts[i])return pts[i];return pts[pts.length-1]};
+function score(sym){
+  const d=S.data[sym];if(!d)return null;const m=d.m,c=d.q.c,it=[];
+  const add=(cat,k,l,v,p,w)=>it.push({cat,k,l,v,p,w});
+  if(m.pe!==null)add('Value','pe','P/E',f(m.pe),m.pe<=0?-2:band(m.pe,[15,25,40],[2,1,-1,-2]),m.pe<=0?'Loss-making':m.pe<15?'Cheap on earnings':m.pe<25?'About market average':m.pe<40?'Expensive':'Very expensive');
+  else if(m.eps!==null&&m.eps<0)add('Value','pe','P/E','n/a',-2,'Company is losing money');
+  const peg=(m.pe>0&&m.epsG>0)?m.pe/Math.min(m.epsG,50):null;
+  if(peg!==null)add('Value','peg','PEG',f(peg,2),band(peg,[1,2,3],[2,1,-1,-2]),peg<1?'Growth more than justifies the P/E':peg<2?'Fair for its growth':'Price runs ahead of growth');
+  if(m.pfcf!==null)add('Value','pfcf','Price / FCF',f(m.pfcf),m.pfcf<=0?-2:band(m.pfcf,[15,25,40],[2,1,-1,-2]),m.pfcf<=0?'Burning cash':m.pfcf<15?'Cheap on cash flow':m.pfcf<25?'Reasonable':'Expensive on cash flow');
+  const iv=intrinsic(dcfOf(sym));
+  if(iv&&c){const u=iv.v/c-1;add('Value','dcf','DCF value',(u>=0?'+':'')+f(u*100,0)+'%',band(u,[-0.25,0,0.25],[-2,-1,1,2]),u>0?'Below your DCF value':'Above your DCF value')}
+  if(m.roe!==null)add('Quality','roe','ROE',f(m.roe)+'%',band(m.roe,[0,5,15,25],[-2,-1,0,1,2]),m.roe>=25?'Excellent returns':m.roe>=15?'Good returns':m.roe>=5?'Average returns':'Weak returns');
+  if(m.margin!==null)add('Quality','margin','Net margin',f(m.margin)+'%',band(m.margin,[0,10,25],[-2,0,1,2]),m.margin>=25?'Highly profitable':m.margin>=10?'Solidly profitable':m.margin>=0?'Thin margins':'Unprofitable');
+  if(m.de!==null)add('Safety','de','Debt / equity',f(m.de,2),band(m.de,[0.3,1,2,3],[2,1,0,-1,-2]),m.de<1?'Comfortable debt':m.de<2?'Moderate debt':'Heavily indebted');
+  if(d.rec){const r=d.rec,t=r.sb+r.b+r.h+r.s+r.ss;if(t){const s=(2*r.sb+r.b-r.s-2*r.ss)/t;add('Sentiment','an','Analysts',(r.sb+r.b)+' of '+t+' buy',band(s,[-0.8,-0.3,0.3,0.8],[-2,-1,0,1,2]),s>0.3?'Analysts lean positive':s<-0.3?'Analysts lean negative':'Analysts mixed')}}
+  if(m.mom!==null)add('Sentiment','mom','6-month momentum',(m.mom>=0?'+':'')+f(m.mom,0)+'%',band(m.mom,[-20,-5,5,20],[-2,-1,0,1,2]),m.mom>5?'Rising trend':m.mom<-5?'Falling trend':'Flat');
+  if(!it.length)return{it,s:null,v:null,n:0};
+  let tw=0,acc=0;
+  for(const [cat,w] of CATS){const xs=it.filter(x=>x.cat===cat);if(!xs.length)continue;const avg=xs.reduce((a,b)=>a+b.p,0)/xs.length;acc+=w*(avg+2)/4*10;tw+=w}
+  const s=acc/tw;
+  return{it,s,n:it.length,v:s>=6.5?'Buy':s<=3.5?'Sell':'Hold'};
+}
+
+function renderList(){
+  $('#list').innerHTML=S.list.map(sym=>{const d=S.data[sym],sc=d?score(sym):null,q=d?d.q:{};
+    return `<li data-s="${esc(sym)}" class="${sym===S.sel?'sel':''}" tabindex="0"><div><div class="sym">${esc(sym)}</div><div class="nm">${esc(d?d.name:'Loading…')}</div></div>
+    <div class="px">${q.c?'$'+f(q.c,2):'—'}<br><span class="${q.dp>=0?'up':'dn'}" style="font-size:13px">${q.dp!=null?(q.dp>=0?'+':'')+f(q.dp,2)+'%':''}</span></div>
+    <div class="row" style="gap:4px;justify-content:end"><span class="badge b-${sc&&sc.v?sc.v:'n'}">${sc&&sc.s!=null?f(sc.s,1):'—'}</span><button class="x" data-rm="${esc(sym)}" aria-label="Remove ${esc(sym)}">✕</button></div></li>`}).join('')||'<li class="muted">Search above to add a stock.</li>';
+}
+function renderDetail(){
+  const sym=S.sel,d=sym&&S.data[sym],el=$('#detail');
+  if(!d){el.innerHTML='<p class="muted">Pick a stock from the watchlist.</p>';return}
+  const m=d.m,dc=dcfOf(sym),pc=v=>v!=null?f(v)+'%':'—',usd=v=>v!=null?'$'+f(v,2):'—';
+  const groups=[['Value',[['pe','P/E',f(m.pe)],['peg','PEG',(m.pe>0&&m.epsG>0)?f(m.pe/Math.min(m.epsG,50),2):'—'],['pfcf','Price / FCF',f(m.pfcf)],['ps','Price / sales',f(m.ps)]]],
+    ['Earnings and quality',[['eps','EPS',usd(m.eps)],['epsg','EPS growth',m.epsG!=null?f(m.epsG,0)+'%':'—'],['margin','Net margin',pc(m.margin)],['roe','ROE',pc(m.roe)]]],
+    ['Safety and size',[['de','Debt / equity',f(m.de,2)],['mcap','Market cap',m.mcap?'$'+f(m.mcap/1e6,2)+'T':'—'],['div','Dividend yield',m.div!=null?f(m.div,2)+'%':'—']]],
+    ['Price trend',[['hi','52-week high',usd(m.hi)],['hi','52-week low',usd(m.lo)],['mom','6-month momentum',m.mom!=null?(m.mom>=0?'+':'')+f(m.mom,0)+'%':'—']]]];
+  const sl=(k,min,max,st)=>`<label for="d-${k}"><span>${esc(G[k][0].split(' (')[0])} ${ib(k)}</span><output id="o-${k}">${esc(dc[k])}%</output></label><input type="range" id="d-${k}" data-k="${k}" min="${min}" max="${max}" step="${st}" value="${esc(dc[k])}">`;
+  let recH='';
+  if(d.rec){const r=d.rec,t=r.sb+r.b+r.h+r.s+r.ss||1,seg=(n,c)=>n?`<i style="width:${n/t*100}%;background:${c}"></i>`:'';
+    recH=`<section class="blk"><h3>Analyst ratings ${ib('an')}</h3><div class="stackbar">${seg(r.sb+r.b,'var(--buy)')}${seg(r.h,'var(--sl)')}${seg(r.s+r.ss,'var(--sell)')}</div><div class="muted">Buy ${r.sb+r.b} · Hold ${r.h} · Sell ${r.s+r.ss}${r.period?' · '+esc(r.period):''}</div></section>`}
+  el.innerHTML=`<div class="hero"><div><div class="muted">${esc(sym)}</div><h2>${esc(d.name)}</h2><div class="big" id="hp" style="margin-top:8px">—</div><div id="hc"></div></div>
+    <div class="gauge"><div class="row" style="justify-content:space-between"><span class="muted" style="display:flex;gap:6px;align-items:center">Score ${ib('score')}</span><span class="badge" id="hv"></span></div>
+    <div class="big" id="sc">—</div><div class="scale"><i id="mk" style="left:50%"></i></div><div class="ticks"><span>0 Sell</span><span>3.5</span><span>Hold</span><span>6.5</span><span>Buy 10</span></div><div class="note" id="scn"></div></div></div>
+  ${groups.map(([g,xs])=>`<div class="grp">${g}</div><div class="grid">${xs.map(([k,a,b])=>`<div><span>${a} ${ib(k)}</span><b>${esc(b)}</b></div>`).join('')}</div>`).join('')}
+  <p class="note">Figures are TTM ${ib('ttm')} where they come from company reports.</p>
+  <section class="blk"><h3>P/E over time ${ib('hist')}</h3><div class="tabs" id="ctabs">${[['pe','P/E'],['eps','EPS'],['margin','Net margin']].map(([k,l])=>`<button data-c="${k}" aria-pressed="${S.chart===k}">${l}</button>`).join('')}</div><div class="fig" id="fig"><svg id="chart" role="img" aria-label="History chart"></svg></div><p class="note" id="cnote"></p></section>
+  <section class="blk"><h3>DCF calculator ${ib('dcf')}</h3><div class="calc">
+    <div class="sl"><label for="d-f"><span>Free cash flow per share ($) ${ib('fcf')}</span></label><input type="number" id="d-f" data-k="f" step="0.01" inputmode="decimal" value="${dc.f??''}">
+      ${sl('g1',-10,50,1)}${sl('g2',-5,30,1)}${sl('r',5,20,0.5)}${sl('tg',0,5,0.5)}
+      <label for="d-nc"><span>Net cash per share ($) ${ib('nc')}</span></label><input type="number" id="d-nc" data-k="nc" step="0.01" inputmode="decimal" value="${dc.nc??0}"></div>
+    <div class="out"><div class="muted">Value per share</div><div class="big" id="iv">—</div><div id="ivu" class="muted"></div><div id="bars" style="margin-top:14px"></div><p class="note" id="ivn"></p></div>
+  </div></section>
+  <section class="blk"><h3>How the score was worked out</h3><table class="stack"><thead><tr><th>Indicator</th><th>Value</th><th>Reading</th><th>Points</th></tr></thead><tbody id="sct"></tbody></table>
+  <details><summary>The scoring rules</summary><p class="muted">Each indicator gets −2 to +2 points. Points are averaged within four groups, which are weighted Value 40%, Quality 25%, Safety 15% and Sentiment 20%, then scaled to 0–10. Missing data is left out and the other groups are reweighted rather than guessed.</p></details></section>${recH}`;
+  updateLive();drawChart();
+}
+function updateLive(){
+  const sym=S.sel,d=S.data[sym];if(!d||!$('#hp'))return;
+  $('#hp').textContent=d.q.c?'$'+f(d.q.c,2):'—';
+  const hc=$('#hc');hc.textContent=d.q.dp!=null?(d.q.dp>=0?'+':'')+f(d.q.dp,2)+'% today':'';hc.className=d.q.dp>=0?'up':'dn';
+  const dc=dcfOf(sym),iv=intrinsic(dc),c=d.q.c;
+  if(iv){$('#iv').textContent='$'+f(iv.v,2);const u=c?iv.v/c-1:null;$('#ivu').textContent=u!=null?(u>=0?f(u*100,0)+'% above the current price':f(-u*100,0)+'% below the current price'):'';
+    const mx=Math.max(iv.v,c||0)||1;$('#bars').innerHTML=`<div class="bar"><span>Price</span><i class="r" style="width:${(c||0)/mx*100}%"></i><em>$${f(c,0)}</em></div><div class="bar"><span>DCF value</span><i style="width:${iv.v/mx*100}%"></i><em>$${f(iv.v,0)}</em></div>`;
+    $('#ivn').textContent='Terminal value is '+f(iv.ptv/(iv.pv+iv.ptv)*100,0)+'% of the total, so small changes to growth and the discount rate move the answer a lot.'}
+  else{$('#iv').textContent='—';$('#ivu').textContent='';$('#bars').innerHTML='';$('#ivn').textContent=dc.r<=dc.tg?'The discount rate must be higher than terminal growth.':'Free cash flow is negative or missing, so a DCF from today’s numbers doesn’t work. Enter a positive figure to test a scenario.'}
+  const sc=score(sym),v=sc&&sc.v;
+  $('#sc').innerHTML=sc&&sc.s!=null?esc(f(sc.s,1))+'<small> / 10</small>':'—';
+  $('#mk').style.left=(sc&&sc.s!=null?sc.s*10:50)+'%';
+  const hv=$('#hv');hv.textContent=v||'Not enough data';hv.className='badge b-'+(v||'n');
+  $('#scn').textContent=sc&&sc.n?'Based on '+sc.n+' of 9 indicators'+(sc.n<6?'. Several are missing, so treat it with extra caution.':'.'):'';
+  let last='';
+  $('#sct').innerHTML=sc?CATS.map(([cat])=>{const xs=sc.it.filter(x=>x.cat===cat);if(!xs.length)return'';return `<tr><td class="cat" colspan="4">${cat}</td></tr>`+xs.map(x=>`<tr><td>${esc(x.l)} ${ib(x.k)}</td><td class="n">${esc(x.v)}</td><td>${esc(x.w)}</td><td class="n ${x.p>0?'up':x.p<0?'dn':''}">${x.p>0?'+':''}${x.p}</td></tr>`).join('')}).join(''):'';
+}
+let ro;
+function drawChart(){
+  const s=$('#chart');if(!s)return;if(ro)ro.disconnect();
+  const d=S.data[S.sel],k=S.chart,pts=(d&&d.hist&&d.hist[k])||[],note=$('#cnote');
+  const draw=()=>{
+    const W=s.clientWidth,H=s.clientHeight;
+    if(!live()){ // sample mode: compare current P/E across the watchlist instead of inventing history
+      const rows=S.list.map(x=>[x,S.data[x]&&S.data[x].m.pe]).filter(r=>r[1]>0),mx=Math.max(...rows.map(r=>r[1]),1),bh=Math.min(36,(H-10)/Math.max(rows.length,1)-8);
+      s.innerHTML=rows.map(([x,v],i)=>{const y=i*(bh+8)+4,w=(W-130)*v/mx;return `<text x="0" y="${y+bh/2+5}" font-size="14" fill="currentColor">${esc(x)}</text><rect x="64" y="${y}" width="${Math.max(w,2)}" height="${bh}" rx="4" fill="${x===S.sel?'var(--red)':'var(--sl)'}"/><text x="${70+w}" y="${y+bh/2+5}" font-size="14" fill="currentColor">${esc(f(v))}</text>`}).join('');
+      note.textContent='Sample mode shows today’s P/E side by side; stocks with no profit are left out. Add a Finnhub key to see each company’s P/E history over the last 10 years.';return}
+    if(pts.length<2){s.innerHTML='';note.textContent='No history available for this stock on the free data plan.';return}
+    const L=46,R=12,T=12,B=28,vs=pts.map(p=>p.v);let lo=Math.min(...vs),hi=Math.max(...vs);if(k==='pe'){hi=Math.min(hi,Math.max(...vs.slice().sort((a,b)=>a-b).slice(0,Math.ceil(vs.length*0.95))))}
+    if(lo>0&&k!=='eps')lo=0;const pad=(hi-lo)*0.08||1;lo-=lo<0?pad:0;hi+=pad;
+    const t0=+pts[0].t,t1=+pts[pts.length-1].t,X=t=>L+(W-L-R)*(t-t0)/(t1-t0||1),Y=v=>T+(H-T-B)*(1-(Math.min(Math.max(v,lo),hi)-lo)/(hi-lo));
+    const med=vs.slice().sort((a,b)=>a-b)[Math.floor(vs.length/2)],yt=[];for(let i=0;i<=4;i++)yt.push(lo+(hi-lo)*i/4);
+    const yrs=[];for(let y=new Date(t0).getFullYear()+1;y<=new Date(t1).getFullYear();y++)yrs.push(y);const step=Math.ceil(yrs.length/(W<520?4:8));
+    const line=pts.map((p,i)=>(i?'L':'M')+X(+p.t).toFixed(1)+','+Y(p.v).toFixed(1)).join(''),lp=pts[pts.length-1];
+    s.innerHTML=yt.map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" font-size="12" text-anchor="end" fill="var(--mut)">${esc(f(v,k==='pe'?0:1))}</text>`).join('')
+      +yrs.filter((_,i)=>i%step===0).map(y=>`<text x="${X(+new Date(y,0,1))}" y="${H-6}" font-size="12" text-anchor="middle" fill="var(--mut)">${y}</text>`).join('')
+      +(lo<0?`<line x1="${L}" x2="${W-R}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--mut)"/>`:'')
+      +`<line x1="${L}" x2="${W-R}" y1="${Y(med)}" y2="${Y(med)}" stroke="var(--sl)" stroke-dasharray="5 5"/>`
+      +`<path d="${line}" fill="none" stroke="var(--red)" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${X(+lp.t)}" cy="${Y(lp.v)}" r="5" fill="var(--red)"/>`;
+    const nm={pe:'P/E',eps:'EPS',margin:'Net margin'}[k],u=k==='eps'?'$':'',pc=k==='margin'?'%':'';
+    note.textContent=`${nm} at the last report: ${u}${f(lp.v,k==='pe'?1:2)}${pc}. Median over this period: ${u}${f(med,k==='pe'?1:2)}${pc} (dashed line).`+(k==='pe'?(lp.v<med?' Cheaper than usual for this company.':' More expensive than usual for this company.'):'');
+  };
+  ro=new ResizeObserver(draw);ro.observe(s);
+}
+
+async function select(sym){S.sel=sym;renderList();if(!S.data[sym]||(live()&&!S.data[sym].loaded)){$('#detail').innerHTML='<p class="muted">Loading…</p>';try{await loadFull(sym)}catch(e){S.err=e.message;stamp()}}renderList();renderDetail()}
+async function loadAll(){
+  for(const sym of S.list){try{await loadFull(sym)}catch(e){S.err=e.message;break}}
+  stamp();renderList();renderDetail();
+}
+function addSym(sym){sym=sym.toUpperCase();if(!S.list.includes(sym)){S.list.push(sym);store.set('ss.list',S.list)}$('#res').innerHTML='';$('#q').value='';select(sym)}
+
+// info pop-ups
+const tip=$('#tip');let tipFor=null;
+function showTip(b){const g=G[b.dataset.g];if(!g)return;if(tipFor===b){hideTip();return}tipFor=b;
+  tip.innerHTML=`<b>${esc(g[0])}</b><p>${esc(g[1])}</p>${g[2]?`<p>${esc(g[2])}</p>`:''}`;tip.classList.add('on');
+  const r=b.getBoundingClientRect(),w=tip.offsetWidth;tip.style.left=Math.max(12,Math.min(r.left+scrollX-20,scrollX+innerWidth-w-12))+'px';tip.style.top=(r.bottom+scrollY+8)+'px'}
+function hideTip(){tip.classList.remove('on');tipFor=null}
+document.addEventListener('click',e=>{const b=e.target.closest('.i');if(b){e.preventDefault();e.stopPropagation();showTip(b);return}if(!e.target.closest('#tip'))hideTip()},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTip()});
+addEventListener('resize',hideTip);
+
+$('#list').addEventListener('click',e=>{const rm=e.target.closest('[data-rm]');if(rm){e.stopPropagation();const s=rm.dataset.rm;S.list=S.list.filter(x=>x!==s);store.set('ss.list',S.list);if(S.sel===s)S.sel=S.list[0]||null;renderList();renderDetail();return}
+  const li=e.target.closest('li[data-s]');if(li)select(li.dataset.s)});
+$('#list').addEventListener('keydown',e=>{if(e.key==='Enter'){const li=e.target.closest('li[data-s]');if(li)select(li.dataset.s)}});
+$('#detail').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const dc=dcfOf(S.sel),v=parseFloat(e.target.value);dc[k]=isFinite(v)?v:null;
+  const o=document.getElementById('o-'+k);if(o)o.textContent=e.target.value+'%';store.set('ss.dcf',S.dcf);updateLive();renderList()});
+$('#detail').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;S.chart=b.dataset.c;for(const x of document.querySelectorAll('#ctabs button'))x.setAttribute('aria-pressed',x===b);drawChart()});
+let tmr;$('#q').addEventListener('input',e=>{clearTimeout(tmr);const q=e.target.value.trim();if(!q){$('#res').innerHTML='';return}
+  tmr=setTimeout(async()=>{let items=[];
+    if(live()){try{const r=await api('search',{q});items=(r.result||[]).filter(x=>!x.symbol.includes('.')).slice(0,6).map(x=>({s:x.symbol,n:x.description}))}catch(err){S.err=err.message;stamp()}}
+    else items=Object.entries(DEMO).filter(([s,d])=>(s+' '+d.name).toLowerCase().includes(q.toLowerCase())).map(([s,d])=>({s,n:d.name}));
+    if(!live()&&!items.length&&/^[A-Za-z.]{1,6}$/.test(q))items=[{s:q.toUpperCase(),n:'Add a key to load live data'}];
+    $('#res').innerHTML=items.map(x=>`<li data-a="${esc(x.s)}" tabindex="0"><b>${esc(x.s)}</b> · ${esc(x.n)}</li>`).join('')||'<li class="muted">No matches</li>'},350)});
+$('#res').addEventListener('click',e=>{const li=e.target.closest('[data-a]');if(li)addSym(li.dataset.a)});
+$('#keyBtn').addEventListener('click',()=>{$('#keybox').classList.toggle('on');$('#keyIn').value=S.key});
+$('#keySave').addEventListener('click',()=>{const raw=$('#keyIn').value.replace(/\s/g,'');KEYS=raw.length===40?[raw.slice(20),raw.slice(0,20)]:[];S.key=KEYS[0]||raw;store.set('ss.key',S.key);S.data={};S.dcf={};store.set('ss.dcf',{});$('#keybox').classList.remove('on');$('#status').textContent='Loading live data…';loadAll()});
+$('#keyClear').addEventListener('click',()=>{S.key='';store.set('ss.key','');S.data={};S.dcf={};store.set('ss.dcf',{});$('#keybox').classList.remove('on');loadAll()});
+$('#refBtn').addEventListener('click',()=>{live()?refreshQuotes():loadAll()});
+setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
+if(!S.key)$('#keybox').classList.add('on');
+loadAll();
+}
+</script>
+</body>
+</html>
