@@ -87,7 +87,7 @@ details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;alig
   <div style="max-width:640px">
     <h3>Connect live data</h3>
     <p class="muted" style="margin:0 0 10px">Get a free key at <a href="https://finnhub.io/register">finnhub.io/register</a>, paste it here and press Save. It is stored only on this device, never on the website.</p>
-    <div class="row"><div style="flex:1 1 240px"><input type="password" id="keyIn" placeholder="Finnhub API key" autocomplete="off"></div><button class="pri" id="keySave">Save</button><button id="keyTest">Test key</button><button id="keyClear">Use sample data</button></div>
+    <div class="row"><div style="flex:1 1 240px"><input type="text" id="keyIn" placeholder="Finnhub API key" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" name="fh-token-input"></div><button class="pri" id="keySave">Save</button><button id="keyTest">Test key</button><button id="keyClear">Use sample data</button></div>
     <p class="muted" id="keyMsg" style="margin:10px 0 0" aria-live="polite"></p>
   </div>
 </div>
@@ -101,7 +101,7 @@ details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;alig
   </aside>
   <section id="detail"></section>
 </div></main>
-<footer class="band muted" style="border-top:1px solid var(--line)">Scores come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Free Finnhub data covers mainly US-listed stocks. Version 3.</footer>
+<footer class="band muted" style="border-top:1px solid var(--line)">Scores come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Free Finnhub data covers mainly US-listed stocks. Version 4.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script>
 {
@@ -150,6 +150,7 @@ const DEMO={
 let KEYS=[];
 const S={key:store.get('ss.key',''),list:store.get('ss.list',['MU','NVDA','AAPL','SPCX','ANT']),sel:null,data:{},dcf:store.get('ss.dcf',{}),err:'',chart:'pe'};
 S.sel=S.list[0]||null;
+try{const qk=new URLSearchParams(location.search).get('key');if(qk){S.key=qk.replace(/[^A-Za-z0-9]/g,'');store.set('ss.key',S.key);history.replaceState(null,'',location.pathname)}}catch(e){}
 const live=()=>!!S.key;
 
 const sym403=s=>(s?s+' isn\u2019t':'This isn\u2019t')+' available on the free Finnhub plan.';
@@ -324,7 +325,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('.i');if(b){e.pre
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTip()});
 addEventListener('resize',hideTip);
 
-$('#list').addEventListener('click',e=>{const rm=e.target.closest('[data-rm]');if(rm){e.stopPropagation();const s=rm.dataset.rm;S.list=S.list.filter(x=>x!==s);store.set('ss.list',S.list);if(S.sel===s)S.sel=S.list[0]||null;renderList();renderDetail();return}
+$('#list').addEventListener('click',e=>{const rm=e.target.closest('[data-rm]');if(rm){e.stopPropagation();const s=rm.dataset.rm;S.list=S.list.filter(x=>x!==s);store.set('ss.list',S.list);if(S.sel===s)S.sel=S.list[0]||null;
+try{const qk=new URLSearchParams(location.search).get('key');if(qk){S.key=qk.replace(/[^A-Za-z0-9]/g,'');store.set('ss.key',S.key);history.replaceState(null,'',location.pathname)}}catch(e){}renderList();renderDetail();return}
   const li=e.target.closest('li[data-s]');if(li)select(li.dataset.s)});
 $('#list').addEventListener('keydown',e=>{if(e.key==='Enter'){const li=e.target.closest('li[data-s]');if(li)select(li.dataset.s)}});
 $('#detail').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const dc=dcfOf(S.sel),v=parseFloat(e.target.value);dc[k]=isFinite(v)?v:null;
@@ -337,8 +339,8 @@ let tmr;$('#q').addEventListener('input',e=>{clearTimeout(tmr);const q=e.target.
     if(!live()&&!items.length&&/^[A-Za-z.]{1,6}$/.test(q))items=[{s:q.toUpperCase(),n:'Add a key to load live data'}];
     $('#res').innerHTML=items.map(x=>`<li data-a="${esc(x.s)}" tabindex="0"><b>${esc(x.s)}</b> · ${esc(x.n)}</li>`).join('')||'<li class="muted">No matches</li>'},350)});
 $('#res').addEventListener('click',e=>{const li=e.target.closest('[data-a]');if(li)addSym(li.dataset.a)});
-$('#keyBtn').addEventListener('click',()=>{$('#keybox').classList.toggle('on');$('#keyIn').value=S.key});
-$('#keySave').addEventListener('click',()=>{const raw=$('#keyIn').value.replace(/[^A-Za-z0-9]/g,'');KEYS=raw.length===40?[raw.slice(20),raw.slice(0,20)]:[];S.key=KEYS[0]||raw;store.set('ss.key',S.key);S.data={};S.dcf={};store.set('ss.dcf',{});$('#keybox').classList.remove('on');$('#status').textContent='Loading live data…';loadAll()});
+$('#keyBtn').addEventListener('click',()=>{$('#keybox').classList.toggle('on');$('#keyIn').value=S.key;$('#keyMsg').textContent=S.key?'Current key ends \u2026'+S.key.slice(-4)+'. Replace it with the one on your Finnhub dashboard if it differs.':''});
+$('#keySave').addEventListener('click',()=>{const raw=$('#keyIn').value.replace(/[^A-Za-z0-9]/g,'');KEYS=raw.length===40?[raw.slice(20),raw.slice(0,20)]:[];S.key=KEYS[0]||raw;store.set('ss.key',S.key);$('#keyMsg').textContent='Saved key ending \u2026'+S.key.slice(-4)+'.';S.data={};S.dcf={};store.set('ss.dcf',{});$('#keybox').classList.remove('on');$('#status').textContent='Loading live data…';loadAll()});
 $('#keyTest').addEventListener('click',async()=>{const raw=$('#keyIn').value.replace(/[^A-Za-z0-9]/g,''),m=$('#keyMsg');if(!raw){m.textContent='Paste your key first.';return}
   const tries=raw.length===40?[raw.slice(0,20),raw.slice(20)]:[raw];m.textContent='Testing…';const out=[];
   for(const k of tries){try{const r=await fetch('https://finnhub.io/api/v1/quote?symbol=AAPL&token='+encodeURIComponent(k));let j=null,b='';try{j=await r.json();b=JSON.stringify(j).slice(0,80)}catch(e){}
