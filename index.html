@@ -116,7 +116,7 @@ details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;alig
   </aside>
   <section id="detail"></section>
 </div></main>
-<footer class="band muted" style="border-top:1px solid var(--line)">Scores come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Free Finnhub data covers mainly US-listed stocks. Version 6.</footer>
+<footer class="band muted" style="border-top:1px solid var(--line)">Scores come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Free Finnhub data covers mainly US-listed stocks. Version 7.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script>
 {
@@ -131,7 +131,12 @@ peind:['P/E vs industry','This company’s P/E divided by the median P/E of its 
  pehist:['P/E vs its own history','Today’s P/E divided by the company’s median P/E over the last 10 years.','Below 1 means it is cheap by its own standards.'],
  peers:['Industry comparison','The company’s closest competitors, as listed by Finnhub, with their key numbers. The median row is the middle value, so one extreme company can’t skew it.',''],
  earn:['Earnings','Each quarter companies report profit. Analysts estimate it in advance; beating the estimate often lifts the price, missing it often drops it.',''],
- score:['Score out of 10','Combines eleven indicators in four groups: value, quality, safety and sentiment. 6.5 or more is Buy, 3.5 or less is Sell, anything between is Hold.','Each group counts for a fixed share, so four similar valuation numbers can’t drown out everything else.'],
+ revg:['Revenue growth','How much sales grew compared with a year earlier.','Over 30% a year is very fast. For young companies that don’t make a profit yet, this matters more than P/E.'],
+ psg:['Price/sales vs growth','Price-to-sales divided by revenue growth. Used instead of P/E for companies that don’t make a profit yet.','Under 0.5 means the sales growth justifies the price.'],
+ peak:['Peak-earnings check','Compares today’s profit margin with the company’s usual margin. Chipmakers, carmakers and miners go through boom and bust cycles.','When margins are far above normal, profits may be near a peak and likely to fall, which makes the P/E look cheaper than it really is. This is the classic “value trap”.'],
+ mom13:['3-month trend','How much the share price has moved over the last 13 weeks.',''],
+ dd:['Below 52-week high','How far the price has fallen from its highest point in the past year.','A big drop can be a bargain, or a warning the market knows something. Combine with the other indicators.'],
+ score:['Score out of 10','Combines up to 16 indicators in five groups: value, growth, quality, safety and trend. 6.5 or more is Buy, 3.5 or less is Sell, anything between is Hold.','Each group counts for a fixed share, so four similar valuation numbers can’t drown out everything else.'],
  pe:['P/E (price-to-earnings)','Share price ÷ earnings per share. How many years of today’s profit you pay for each share.','Under 15 is cheap, 15–25 is about average, over 25 is expensive, unless profits are growing fast.'],
  eps:['EPS (earnings per share)','Net profit ÷ number of shares. The profit belonging to each share.','Its size means nothing on its own. What matters is whether it grows over time.'],
  epsg:['EPS growth','How fast earnings per share have grown each year, usually over the last five years.','Steady growth of 10% or more a year is a strong sign.'],
@@ -160,11 +165,11 @@ const ib=k=>`<button class="i" data-g="${k}" aria-label="What is ${esc(G[k][0])}
 
 // Sample data: late-November 2026 figures gathered in our chat; unknowns left blank
 const DEMO={
- MU:{name:'Micron Technology',q:{c:646.95,dp:7.60},m:{pe:8.7,eps:74.33,epsG:879,pfcf:11.7,margin:63.8,roe:null,de:null,hi:1255,lo:221.69,mcap:731800,ps:5.6,div:0.09,mom:null},rec:{sb:0,b:29,h:1,s:0,ss:0},dcf:{f:55.1,g1:10,g2:5,r:12,tg:3,nc:53}},
- NVDA:{name:'NVIDIA',q:{c:150.49,dp:0.80},m:{pe:16.2,eps:9.3,epsG:100,pfcf:24.4,margin:56,roe:null,de:null,hi:null,lo:null,mcap:3634000,mom:-25},rec:null,dcf:{f:6.17,g1:20,g2:8,r:11,tg:3,nc:1}},
- AAPL:{name:'Apple',q:{c:356,dp:0.83},m:{pe:39.6,eps:8.98,epsG:20,pfcf:38.1,margin:27.6,roe:null,de:null,hi:356.27,lo:null,mcap:5187000,mom:null},rec:null,dcf:{f:9.33,g1:7,g2:5,r:9,tg:3,nc:3.9}},
- SPCX:{name:'SpaceX',q:{c:147,dp:4.07},m:{pe:null,eps:-0.68,epsG:null,pfcf:-50.9,margin:null,roe:null,de:null,hi:225.64,lo:104.83,mcap:1996000,mom:null},rec:null,dcf:{f:-2.89,g1:10,g2:5,r:12,tg:3,nc:3.75}},
- ANT:{name:'Anthropic',q:{c:91.88,dp:10.98},m:{pe:null,eps:-9,epsG:null,pfcf:null,margin:-343,roe:null,de:null,hi:115.10,lo:73.85,mcap:1130000,ps:32,mom:null},rec:null,dcf:{f:null,g1:10,g2:5,r:12,tg:3,nc:0}}
+ MU:{name:'Micron Technology',q:{c:646.95,dp:7.60},m:{revG:256,pe:8.7,eps:74.33,epsG:879,pfcf:11.7,margin:63.8,roe:null,de:null,hi:1255,lo:221.69,mcap:731800,ps:5.6,div:0.09,mom:null},rec:{sb:0,b:29,h:1,s:0,ss:0},dcf:{f:55.1,g1:10,g2:5,r:12,tg:3,nc:53}},
+ NVDA:{name:'NVIDIA',q:{c:150.49,dp:0.80},m:{revG:103,pe:16.2,eps:9.3,epsG:100,pfcf:24.4,margin:56,roe:null,de:null,hi:null,lo:null,mcap:3634000,mom:-25},rec:null,dcf:{f:6.17,g1:20,g2:8,r:11,tg:3,nc:1}},
+ AAPL:{name:'Apple',q:{c:356,dp:0.83},m:{revG:15,pe:39.6,eps:8.98,epsG:20,pfcf:38.1,margin:27.6,roe:null,de:null,hi:356.27,lo:null,mcap:5187000,mom:null},rec:null,dcf:{f:9.33,g1:7,g2:5,r:9,tg:3,nc:3.9}},
+ SPCX:{name:'SpaceX',q:{c:147,dp:4.07},m:{revG:161,pe:null,eps:-0.68,epsG:null,pfcf:-50.9,margin:null,roe:null,de:null,hi:225.64,lo:104.83,mcap:1996000,mom:null},rec:null,dcf:{f:-2.89,g1:10,g2:5,r:12,tg:3,nc:3.75}},
+ ANT:{name:'Anthropic',q:{c:91.88,dp:10.98},m:{revG:1300,pe:null,eps:-9,epsG:null,pfcf:null,margin:-343,roe:null,de:null,hi:115.10,lo:73.85,mcap:1130000,ps:32,mom:null},rec:null,dcf:{f:null,g1:10,g2:5,r:12,tg:3,nc:0}}
 };
 let KEYS=[];
 const S={key:store.get('ss.key',''),list:store.get('ss.list',['MU','NVDA','AAPL','SPCX','ANT']),sel:null,data:{},dcf:store.get('ss.dcf',{}),err:'',chart:'pe'};
@@ -200,7 +205,7 @@ async function loadFull(sym){
   S.data[sym]={peers:old.peers,news:old.news,earn:old.earn,name:(p&&p.name)||sym,q:{c:num(q.c),dp:num(q.dp)},
     m:{pe:num(M.peTTM??M.peBasicExclExtraTTM??M.peExclExtraTTM),eps:num(M.epsTTM??M.epsBasicExclExtraItemsTTM??M.epsExclExtraItemsTTM),
        epsG:num(M.epsGrowth5Y??M.epsGrowthTTMYoy),pfcf:num(M.pfcfShareTTM),margin:num(M.netProfitMarginTTM),roe:num(M.roeTTM),de:num(M['totalDebt/totalEquityQuarterly']),
-       hi:num(M['52WeekHigh']),lo:num(M['52WeekLow']),mcap:num(p.marketCapitalization),ps:num(M.psTTM),div:num(M.dividendYieldIndicatedAnnual),mom:num(M['26WeekPriceReturnDaily'])},
+       hi:num(M['52WeekHigh']),lo:num(M['52WeekLow']),mcap:num(p.marketCapitalization),ps:num(M.psTTM),div:num(M.dividendYieldIndicatedAnnual),mom:num(M['26WeekPriceReturnDaily']),mom13:num(M['13WeekPriceReturnDaily']),revG:num(M.revenueGrowthTTMYoy??M.revenueGrowthQuarterlyYoy)},
     hist:{pe:series(Q.peTTM||Q.pe),eps:series(Q.epsTTM||Q.eps),margin:series(Q.netMargin)},
     rec:r0?{sb:r0.strongBuy||0,b:r0.buy||0,h:r0.hold||0,s:r0.sell||0,ss:r0.strongSell||0,period:r0.period}:null,loaded:Date.now()};
 }
@@ -243,13 +248,15 @@ function intrinsic(d){
   const tv=x*(1+tg/100)/((r-tg)/100);return{v:pv+tv/(1+r/100)**10+(nc||0),pv,ptv:tv/(1+r/100)**10};
 }
 // 9 indicators in 4 groups; each scores -2..+2, groups are averaged, then weighted
-const CATS=[['Value',0.40],['Quality',0.25],['Safety',0.15],['Sentiment',0.20]];
+const CATS=[['Value',0.30],['Growth',0.20],['Quality',0.20],['Safety',0.10],['Trend',0.20]];
 const band=(v,cuts,pts)=>{for(let i=0;i<cuts.length;i++)if(v<cuts[i])return pts[i];return pts[pts.length-1]};
 function score(sym){
   const d=S.data[sym];if(!d||!d.q||!d.q.c)return null;const m=d.m,c=d.q.c,it=[];
   const add=(cat,k,l,v,p,w)=>it.push({cat,k,l,v,p,w});
-  if(m.pe!==null)add('Value','pe','P/E',f(m.pe),m.pe<=0?-2:band(m.pe,[15,25,40],[2,1,-1,-2]),m.pe<=0?'Loss-making':m.pe<15?'Cheap on earnings':m.pe<25?'About market average':m.pe<40?'Expensive':'Very expensive');
-  else if(m.eps!==null&&m.eps<0)add('Value','pe','P/E','n/a',-2,'Company is losing money');
+  const fast=m.revG!=null&&m.revG>=30;
+  if(m.pe!==null)add('Value','pe','P/E',f(m.pe),m.pe<=0?(fast?-1:-2):band(m.pe,[15,25,40],[2,1,-1,-2]),m.pe<=0?'Loss-making':m.pe<15?'Cheap on earnings':m.pe<25?'About market average':m.pe<40?'Expensive':'Very expensive');
+  else if(m.eps!==null&&m.eps<0)add('Value','pe','P/E','n/a',fast?-1:-2,fast?'Losing money, but growing fast':'Company is losing money');
+  if(!(m.pe>0)&&m.ps>0&&m.revG>0){const r=m.ps/Math.min(m.revG,100);add('Value','psg','Price/sales vs growth',f(r,2),band(r,[0.25,0.5,1,2],[2,1,0,-1,-2]),r<0.5?'Sales growth justifies the price':r<1?'Fair for its growth':'Price runs ahead of sales growth')}
   const rel=(r,a,b)=>[band(r,[0.7,0.9,1.1,1.4],[2,1,0,-1,-2]),r<0.9?a:r>1.1?b:'In line'];
   if(m.pe>0&&d.peers&&d.peers.pe>0){const r=m.pe/d.peers.pe,[p,w]=rel(r,'Cheaper than competitors','Pricier than competitors');add('Value','peind','P/E vs industry',f(r,2)+'×',p,w)}
   const hm=d.hist&&d.hist.pe&&d.hist.pe.length>=8?med(d.hist.pe.map(x=>x.v>0?x.v:null)):null;
@@ -259,16 +266,26 @@ function score(sym){
   if(m.pfcf!==null)add('Value','pfcf','Price / FCF',f(m.pfcf),m.pfcf<=0?-2:band(m.pfcf,[15,25,40],[2,1,-1,-2]),m.pfcf<=0?'Burning cash':m.pfcf<15?'Cheap on cash flow':m.pfcf<25?'Reasonable':'Expensive on cash flow');
   const iv=intrinsic(dcfOf(sym));
   if(iv&&c){const u=iv.v/c-1;add('Value','dcf','DCF value',(u>=0?'+':'')+f(u*100,0)+'%',band(u,[-0.25,0,0.25],[-2,-1,1,2]),u>0?'Below your DCF value':'Above your DCF value')}
+  if(m.revG!=null)add('Growth','revg','Revenue growth',(m.revG>=0?'+':'')+f(m.revG,0)+'%',band(m.revG,[-10,0,10,30],[-2,-1,0,1,2]),m.revG>=30?'Growing very fast':m.revG>=10?'Growing well':m.revG>=0?'Slow growth':'Sales shrinking');
+  if(m.epsG!=null)add('Growth','epsg','EPS growth',(m.epsG>=0?'+':'')+f(m.epsG,0)+'%',band(m.epsG,[-10,0,8,20],[-2,-1,0,1,2]),m.epsG>=20?'Profits growing fast':m.epsG>=8?'Profits growing':m.epsG>=0?'Profits flat':'Profits falling');
+  const mh=d.hist&&d.hist.margin&&d.hist.margin.length>=8?med(d.hist.margin.map(x=>x.v)):null;
+  if(m.margin>0&&mh>0){const r=m.margin/mh;add('Quality','peak','Peak-earnings check',f(r,1)+'× usual margin',r>1.6?-2:r>1.25?-1:0,r>1.6?'Margins far above normal: earnings may be at a cyclical peak':r>1.25?'Margins above normal':'Margins normal for this company')}
+  else if(m.epsG>150&&m.margin>40)add('Quality','peak','Peak-earnings check','EPS +'+f(m.epsG,0)+'%',-2,'Profits jumped very fast: may be a cyclical peak');
   if(m.roe!==null)add('Quality','roe','ROE',f(m.roe)+'%',band(m.roe,[0,5,15,25],[-2,-1,0,1,2]),m.roe>=25?'Excellent returns':m.roe>=15?'Good returns':m.roe>=5?'Average returns':'Weak returns');
   if(m.margin!==null)add('Quality','margin','Net margin',f(m.margin)+'%',band(m.margin,[0,10,25],[-2,0,1,2]),m.margin>=25?'Highly profitable':m.margin>=10?'Solidly profitable':m.margin>=0?'Thin margins':'Unprofitable');
   if(m.de!==null)add('Safety','de','Debt / equity',f(m.de,2),band(m.de,[0.3,1,2,3],[2,1,0,-1,-2]),m.de<1?'Comfortable debt':m.de<2?'Moderate debt':'Heavily indebted');
-  if(d.rec){const r=d.rec,t=r.sb+r.b+r.h+r.s+r.ss;if(t){const s=(2*r.sb+r.b-r.s-2*r.ss)/t;add('Sentiment','an','Analysts',(r.sb+r.b)+' of '+t+' buy',band(s,[-0.8,-0.3,0.3,0.8],[-2,-1,0,1,2]),s>0.3?'Analysts lean positive':s<-0.3?'Analysts lean negative':'Analysts mixed')}}
-  if(m.mom!==null)add('Sentiment','mom','6-month momentum',(m.mom>=0?'+':'')+f(m.mom,0)+'%',band(m.mom,[-20,-5,5,20],[-2,-1,0,1,2]),m.mom>5?'Rising trend':m.mom<-5?'Falling trend':'Flat');
+  if(d.rec){const r=d.rec,t=r.sb+r.b+r.h+r.s+r.ss;if(t){const s=(2*r.sb+r.b-r.s-2*r.ss)/t;add('Trend','an','Analysts',(r.sb+r.b)+' of '+t+' buy',band(s,[-0.8,-0.3,0.3,0.8],[-2,-1,0,1,2]),s>0.3?'Analysts lean positive':s<-0.3?'Analysts lean negative':'Analysts mixed')}}
+  if(m.mom!==null)add('Trend','mom','6-month momentum',(m.mom>=0?'+':'')+f(m.mom,0)+'%',band(m.mom,[-20,-5,5,20],[-2,-1,0,1,2]),m.mom>5?'Rising trend':m.mom<-5?'Falling trend':'Flat');
+  if(m.mom13!=null)add('Trend','mom13','3-month trend',(m.mom13>=0?'+':'')+f(m.mom13,0)+'%',band(m.mom13,[-15,-5,5,15],[-2,-1,0,1,2]),m.mom13>5?'Rising recently':m.mom13<-5?'Falling recently':'Flat recently');
+  if(c&&m.hi>0){const dd=(c/m.hi-1)*100;add('Trend','dd','Below 52-week high',f(dd,0)+'%',band(dd,[-40,-20,-8],[-2,-1,0,1]),dd<-40?'Down sharply from its high':dd<-20?'Well off its high':dd<-8?'Slightly off its high':'Near its high')}
+  if(it.some(x=>x.k==='peak'&&x.p<=-2))for(const x of it)if(x.cat==='Growth'&&x.p>0){x.p=0;x.w+=' (boom growth, may not last)'}
   if(!it.length)return{it,s:null,v:null,n:0};
   let tw=0,acc=0;
   for(const [cat,w] of CATS){const xs=it.filter(x=>x.cat===cat);if(!xs.length)continue;const avg=xs.reduce((a,b)=>a+b.p,0)/xs.length;acc+=w*(avg+2)/4*10;tw+=w}
   const s=acc/tw;
-  return{it,s,n:it.length,v:s>=6.5?'Buy':s<=3.5?'Sell':'Hold'};
+  const g=cat=>{const xs=it.filter(x=>x.cat===cat);return xs.length?xs.reduce((a,b)=>a+b.p,0)/xs.length:null},gv=g('Value'),gt=g('Trend');
+  const warn=gv!==null&&gt!==null&&gv>=0.8&&gt<=-0.8?'Cheap but falling. The numbers say good value, but the price trend says the market expects worse ahead. Often seen at cyclical peaks; many investors wait for the trend to turn.':gv!==null&&gt!==null&&gv<=-0.8&&gt>=0.8?'Expensive but rising. Investors are paying up for future growth; strong momentum can continue, but there is little safety margin.':'';
+  return{it,s,n:it.length,warn,v:s>=6.5?'Buy':s<=3.5?'Sell':'Hold'};
 }
 
 function renderList(){
@@ -305,7 +322,7 @@ function renderDetail(){
     <div class="out"><div class="muted">Value per share</div><div class="big" id="iv">—</div><div id="ivu" class="muted"></div><div id="bars" style="margin-top:14px"></div><p class="note" id="ivn"></p></div>
   </div></section>
   <section class="blk"><h3>How the score was worked out</h3><table class="stack"><thead><tr><th>Indicator</th><th>Value</th><th>Reading</th><th>Points</th></tr></thead><tbody id="sct"></tbody></table>
-  <details><summary>The scoring rules</summary><p class="muted">Each indicator gets −2 to +2 points. Points are averaged within four groups, which are weighted Value 40%, Quality 25%, Safety 15% and Sentiment 20%, then scaled to 0–10. Missing data is left out and the other groups are reweighted rather than guessed.</p></details></section>${recH}`;
+  <details><summary>The scoring rules</summary><p class="muted">Each indicator gets −2 to +2 points. Points are averaged within five groups, weighted Value 30%, Growth 20%, Quality 20%, Safety 10% and Trend 20%, then scaled to 0–10. Missing data is left out and the other groups are reweighted rather than guessed.</p></details></section>${recH}`;
   updateLive();drawChart();renderExtras();
 }
 function updateLive(){
@@ -321,7 +338,7 @@ function updateLive(){
   $('#sc').innerHTML=sc&&sc.s!=null?esc(f(sc.s,1))+'<small> / 10</small>':'—';
   $('#mk').style.left=(sc&&sc.s!=null?sc.s*10:50)+'%';
   const hv=$('#hv');hv.textContent=v||'Not enough data';hv.className='badge b-'+(v||'n');
-  $('#scn').textContent=sc&&sc.n?'Based on '+sc.n+' of 11 indicators'+(sc.n<7?'. Several are missing, so treat it with extra caution.':'.'):'';
+  $('#scn').textContent=sc&&sc.n?(sc.warn?'\u26a0\ufe0f '+sc.warn+' ':'')+'Based on '+sc.n+' indicators'+(sc.n<7?'. Several are missing, so treat it with extra caution.':'.'):'';
   let last='';
   $('#sct').innerHTML=sc?CATS.map(([cat])=>{const xs=sc.it.filter(x=>x.cat===cat);if(!xs.length)return'';return `<tr><td class="cat" colspan="4">${cat}</td></tr>`+xs.map(x=>`<tr><td>${esc(x.l)} ${ib(x.k)}</td><td class="n">${esc(x.v)}</td><td>${esc(x.w)}</td><td class="n ${x.p>0?'up':x.p<0?'dn':''}">${x.p>0?'+':''}${x.p}</td></tr>`).join('')}).join(''):'';
 }
@@ -428,7 +445,7 @@ setInterval(()=>{if(live()&&!document.hidden&&!busy)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
 // the app updates itself when a new version is published
-const APPV=6;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);if(m&&+m[1]>APPV)location.reload()}catch(e){}}
+const APPV=7;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);if(m&&+m[1]>APPV)location.reload()}catch(e){}}
 setInterval(checkVersion,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
 if(!S.key)$('#keybox').classList.add('on');
 loadAll();
