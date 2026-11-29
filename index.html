@@ -50,6 +50,7 @@ input[type=text],input[type=number],input[type=search]{min-height:46px;padding:0
 .nav a svg{width:22px;height:22px}
 .nav a[aria-current=page]{color:var(--ink);background:var(--pan)}
 @media(max-width:820px){
+ .appbar{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--card)}
  .nav a{min-width:0!important;flex:1}
  .nav{position:fixed;left:0;right:0;bottom:0;z-index:16;background:color-mix(in srgb,var(--card) 94%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);justify-content:space-around;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
  .nav a{flex-direction:column;gap:2px;font-size:11px;padding:6px 12px;min-width:76px}
@@ -186,7 +187,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 14.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 15.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="score.js"></script>
 <script>
@@ -418,6 +419,8 @@ let KEYS=[];
 const S={key:store.get('ss.key',''),list:store.get('ss.list',['MU','NVDA','AAPL','SPCX','ANT']),port:store.get('ss.port',[]),sel:null,data:{},dcf:store.get('ss.dcf2',{}),err:'',chart:'pe',view:'home',scan:store.get('ss.scan',{}),edit:null,prefill:''};
 try{const qk=new URLSearchParams(location.search).get('key');if(qk){S.key=qk.replace(/[^A-Za-z0-9]/g,'');store.set('ss.key',S.key);history.replaceState(null,'',location.pathname+location.hash)}}catch(e){}
 const live=()=>!!S.key;
+if(S.port.some(h=>!h.a)){for(const h of S.port)if(!h.a)h.a=Date.now();store.set('ss.port',S.port)}
+S.prange=store.get('ss.prange','1M');
 const active=()=>[...new Set([...S.list,...S.port.map(h=>h.s)])];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const metr=SignalScore.metr;
@@ -430,7 +433,7 @@ async function loadMarket(){if(!live())return false;const mk=await getJSON('mark
   for(const s in mk.stocks){const x=mk.stocks[s],o=S.data[s];if(o&&o.loaded&&!o.lite&&!o.fromMk)continue;
     S.data[s]={...x,hist:convH(x.hist),q:o&&o.q&&o.q.c&&!o.fromMk?o.q:x.q,lite:true,fromMk:true,loaded:mk.t,peers:o&&o.peers,ern:o&&o.ern,news:o&&o.news}}
   if(mk.spy&&mk.spy.c&&!S.spy)S.spy=mk.spy.c;
-  const [pp,tt]=await Promise.all([getJSON('paper.json'),getJSON('track.json')]);
+  const [pp,tt,pr]=await Promise.all([getJSON('paper.json'),getJSON('track.json'),getJSON('prices.json')]);if(pr&&pr.d)S.prices=pr;
   if(pp&&pp.pos){S.paper=pp;S.srvPaper=true}if(Array.isArray(tt)){S.track=tt;S.srvTrack=true}
   S.srv=true;CTX=null;return true}
 const runTime=()=>S.mk?new Date(S.mk.t).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
@@ -499,6 +502,51 @@ function renderWatch(){
   ${S.list.length?`<ul class="rows">${S.list.map(s=>{const d=S.data[s];return `<li class="rw w" data-open="${esc(s)}" tabindex="0"><div><div class="tk">${esc(s)}</div><div class="nm">${esc(d?d.name:'Loading…')}</div></div><div class="px">${d&&d.q.c?'$'+f(d.q.c,2):'—'}<br>${chg(d&&d.q)}</div>${scoreChip(s)}<button class="x" data-rm="${esc(s)}" aria-label="Remove ${esc(s)}">✕</button></li>`}).join('')}</ul>`:'<div class="empty">Search for a stock, open it and tap ☆ Watchlist.</div>'}</div></div>`;
 }
 
+// ---------- portfolio value history ----------
+function recordP(){if(!S.port.length)return;const ps=portStats();if(!ps.rows.every(r=>r.v!=null))return;
+  const H=store.get('ss.phist',[]),now=Date.now(),pt={t:now,v:+ps.val.toFixed(2),inv:+ps.cost.toFixed(2)},l=H[H.length-1];
+  if(l&&now-l.t<18e5)H[H.length-1]=pt;else H.push(pt);
+  const cut=now-2*864e5,out=[];const seen={};
+  for(let i=H.length-1;i>=0;i--){const x=H[i];if(x.t>=cut){out.push(x);continue}const d=new Date(x.t).toDateString();if(!seen[d]){seen[d]=1;out.push(x)}}
+  store.set('ss.phist',out.reverse().slice(-800))}
+function pHist(){const pts=[],P=S.prices;
+  if(P&&P.d&&S.port.length){P.d.forEach((d,i)=>{const t=+new Date(d+'T19:30:00Z');let v=0,inv=0,n=0,bad=false;
+    for(const h of S.port){if((h.a||0)>t+4*36e5)continue;const arr=P.p[h.s],c=arr&&arr[i];if(c==null){bad=true;break}v+=c*h.sh;inv+=h.px*h.sh;n++}
+    if(!bad&&n)pts.push({t,v,inv})})}
+  for(const x of store.get('ss.phist',[]))pts.push(x);
+  const ps=portStats();if(ps.rows.length&&ps.rows.every(r=>r.v!=null))pts.push({t:Date.now(),v:ps.val,inv:ps.cost});
+  pts.sort((a,b)=>a.t-b.t);const out=[];for(const p of pts){const l=out[out.length-1];if(l&&Math.abs(l.t-p.t)<6e5)out[out.length-1]=p;else out.push(p)}return out}
+const RANGES=[['1W',7],['1M',30],['3M',91],['ALL',1e5]];
+function portChartHTML(){return `<div class="head" style="margin-top:16px"><span class="muted" id="prc"></span><div class="tabs" id="prt" style="margin:0">${RANGES.map(([k])=>`<button data-pr="${k}" aria-pressed="${S.prange===k}">${k==='ALL'?'All':k}</button>`).join('')}</div></div>
+  <div class="fig" style="min-height:190px"><svg id="pvchart" role="img" aria-label="Portfolio value over time"></svg></div>
+  <div class="lg" style="margin-top:4px"><span><i id="pvkey" style="background:var(--buy)"></i>Value</span><span><i style="background:var(--mut);height:2px"></i>Amount invested</span><span id="pvtip" style="margin-left:auto;color:var(--ink)"></span></div>`}
+let pvro;
+function drawPort(){const s=$('#pvchart');if(pvro)pvro.disconnect();if(!s)return;
+  const days=(RANGES.find(r=>r[0]===S.prange)||RANGES[1])[1],all=pHist(),from=Date.now()-days*864e5;
+  let pts=all.filter(p=>p.t>=from);const before=all.filter(p=>p.t<from).pop();if(before)pts.unshift({...before,t:from});
+  const cap=$('#prc');
+  if(pts.length<2){s.innerHTML='';cap.textContent='';$('#pvtip').textContent='The chart starts today and fills in after each daily run and whenever you open the app.';return}
+  const a=pts[0],b=pts[pts.length-1],gain=(b.v-b.inv)-(a.v-a.inv),base=a.v||1,up=gain>=0,col=up?'var(--buy)':'var(--sell)';
+  const lbl={'1W':'this week','1M':'this month','3M':'in 3 months','ALL':'since you started'}[S.prange];
+  cap.innerHTML=`<b class="${up?'up':'dn'}">${esc(sgn$(gain))} (${esc(pct(gain/base*100))})</b> ${esc(lbl)}`;$('#pvkey').style.background=col;
+  const draw=()=>{const W=s.clientWidth,H=s.clientHeight,L=52,Rr=8,T=8,B=22;
+    const vs=pts.flatMap(p=>[p.v,p.inv]),lo=Math.min(...vs)*0.995,hi=Math.max(...vs)*1.005,t0=pts[0].t,t1=pts[pts.length-1].t;
+    const X=t=>L+(W-L-Rr)*(t-t0)/(t1-t0||1),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo||1));
+    const line=k=>pts.map((p,i)=>(i?'L':'M')+X(p.t).toFixed(1)+','+Y(p[k]).toFixed(1)).join('');
+    const area=line('v')+`L${X(t1).toFixed(1)},${H-B}L${X(t0).toFixed(1)},${H-B}Z`;
+    const fmtD=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+    s.innerHTML=`<defs><linearGradient id="pvg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${up?'#16804a':'#c8102e'}" stop-opacity=".22"/><stop offset="1" stop-color="${up?'#16804a':'#c8102e'}" stop-opacity="0"/></linearGradient></defs>`
+      +[lo,(lo+hi)/2,hi].map(v=>`<text x="${L-6}" y="${Y(v)+4}" font-size="12" text-anchor="end" fill="var(--mut)">$${esc(f(v,0))}</text>`).join('')
+      +`<text x="${L}" y="${H-5}" font-size="12" fill="var(--mut)">${esc(fmtD(t0))}</text><text x="${W-Rr}" y="${H-5}" font-size="12" text-anchor="end" fill="var(--mut)">${esc(fmtD(t1))}</text>`
+      +`<path d="${area}" fill="url(#pvg)"/><path d="${line('inv')}" fill="none" stroke="var(--mut)" stroke-width="1.5" stroke-dasharray="4 4"/><path d="${line('v')}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>`
+      +`<line id="pvx" y1="${T}" y2="${H-B}" stroke="var(--mut)" stroke-width="1" opacity="0"/><circle id="pvd" r="5" fill="${col}" opacity="0"/>`;
+    const move=e=>{const r=s.getBoundingClientRect(),x=(e.touches?e.touches[0].clientX:e.clientX)-r.left;let best=pts[0];for(const p of pts)if(Math.abs(X(p.t)-x)<Math.abs(X(best.t)-x))best=p;
+      const lx=s.querySelector('#pvx'),dt=s.querySelector('#pvd');lx.setAttribute('x1',X(best.t));lx.setAttribute('x2',X(best.t));lx.setAttribute('opacity',1);dt.setAttribute('cx',X(best.t));dt.setAttribute('cy',Y(best.v));dt.setAttribute('opacity',1);
+      $('#pvtip').textContent=new Date(best.t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' · $'+f(best.v,2)};
+    s.onpointermove=move;s.onpointerdown=move;s.onpointerleave=()=>{const lx=s.querySelector('#pvx'),dt=s.querySelector('#pvd');if(lx)lx.setAttribute('opacity',0);if(dt)dt.setAttribute('opacity',0);$('#pvtip').textContent=''}};
+  pvro=new ResizeObserver(draw);pvro.observe(s)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pr]');if(!b)return;S.prange=b.dataset.pr;store.set('ss.prange',S.prange);for(const x of document.querySelectorAll('#prt button'))x.setAttribute('aria-pressed',x===b);drawPort()});
+
 // ---------- portfolio ----------
 function portStats(){let val=0,cost=0,day=0;
   const rows=S.port.map((h,i)=>{const d=S.data[h.s],c=d&&d.q&&d.q.c,dp=d&&d.q&&d.q.dp,v=c?c*h.sh:null;
@@ -534,7 +582,7 @@ function renderPort(){
   el.innerHTML=`<div class="stack-g">
   <div class="card"><div class="muted">Portfolio value</div><div class="pv">$${f(ps.val,2)}</div>
     <div class="kv"><div><span>Total profit / loss</span><b class="${ps.pl>=0?'up':'dn'}">${sgn$(ps.pl)} (${pct(ps.plp)})</b></div><div><span>Today</span><b class="${ps.day>=0?'up':'dn'}">${sgn$(ps.day)}</b></div><div><span>Invested</span><b>$${f(ps.cost,2)}</b></div><div><span style="display:flex;gap:6px;align-items:center">Portfolio score ${ib('pscore')}</span><b>${ps.score!=null?f(ps.score,1)+' / 10':'—'}</b></div></div>
-    <div class="alloc">${segs}</div><div class="legend">${leg}</div></div>
+    ${portChartHTML()}<div class="alloc">${segs}</div><div class="legend">${leg}</div></div>
   <div class="card"><div class="head"><h3>Holdings ${ib('action')}</h3><span class="pill">${rows.length} stock${rows.length===1?'':'s'}</span></div>
   ${rows.map(r=>{const d=S.data[r.s],ad=advise(r);return `<div class="hold" data-open="${esc(r.s)}" tabindex="0">
     <div class="top"><div><span class="tk">${esc(r.s)}</span> <span class="nm">${esc(d?d.name:'Loading…')}</span></div><b class="px">${r.v!=null?'$'+f(r.v,2):'—'}</b></div>
@@ -542,7 +590,8 @@ function renderPort(){
     <div class="act"><span class="chipA ${ad.c}">${esc(ad.a)}</span><span class="muted">${esc(ad.w)}</span></div>${ad.lv?`<div class="lv">${esc(ad.lv)}</div>`:''}
     <div class="row" style="margin-top:8px;gap:6px"><button class="x" style="width:auto;padding:0 12px;border-radius:8px" data-edit="${r.i}">Edit</button><button class="x" style="width:auto;padding:0 12px;border-radius:8px" data-del="${r.i}">Remove</button></div></div>`}).join('')}
   <p class="note">Fair values come from each stock’s DCF settings; open a stock to adjust them. Actions are rules of thumb, not advice.</p></div>
-  ${form}</div>`;
+  ${form}</div>`;;
+  drawPort()
 }
 
 // ---------- track record ----------
@@ -666,7 +715,7 @@ async function refreshQuotes(){if(!live()||busy)return;
   const syms=[...new Set([...active(),...(S.view==='stock'&&S.sel?[S.sel]:[]),...(S.paper?Object.keys(S.paper.pos):[])])];
   for(const sym of syms){try{const q=await api('quote',{symbol:sym});if(S.data[sym]&&num(q.c)){S.data[sym].q.c=num(q.c);S.data[sym].q.dp=num(q.dp)}}catch(e){S.err=e.message;if(/rejected the key|reach Finnhub|Rate limit/.test(e.message))break}}
   if(S.paper){await getSpy();paperMark()}
-  stamp();renderCurrent()}
+  recordP();stamp();renderCurrent()}
 async function refreshRanks(){if(!live()||S.view!=='home'||document.hidden)return;const r=ranked(),act=active();
   for(const x of [...r.buys,...r.sells]){if(act.includes(x.s))continue;try{const q=await api('quote',{symbol:x.s},true);if(num(q.c)){S.data[x.s].q.c=num(q.c);S.data[x.s].q.dp=num(q.dp)}}catch(e){break}}
   renderHome()}
@@ -680,7 +729,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=14;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);if(m&&+m[1]>APPV)location.reload()}catch(e){}}
+const APPV=15;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);if(m&&+m[1]>APPV)location.reload()}catch(e){}}
 setInterval(checkVersion,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
 
 // ---------- events ----------
@@ -698,7 +747,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[d
 document.addEventListener('submit',async e=>{if(e.target.id!=='pform')return;e.preventDefault();
   const s=$('#pf-s').value.trim().toUpperCase().replace(/[^A-Z0-9.]/g,''),sh=parseFloat($('#pf-n').value),px=parseFloat($('#pf-p').value),msg=$('#pf-msg');
   if(!s||!(sh>0)||!(px>0)){msg.textContent='Enter a ticker, a number of shares above 0 and the average price you paid.';msg.className='note dn';return}
-  if(S.edit!=null)S.port[S.edit]={s,sh,px};else{const ex=S.port.find(h=>h.s===s);if(ex){const tot=ex.sh+sh;ex.px=(ex.px*ex.sh+px*sh)/tot;ex.sh=tot}else S.port.push({s,sh,px})}
+  if(S.edit!=null)S.port[S.edit]={s,sh,px,a:S.port[S.edit].a||Date.now()};else{const ex=S.port.find(h=>h.s===s);if(ex){const tot=ex.sh+sh;ex.px=(ex.px*ex.sh+px*sh)/tot;ex.sh=tot}else S.port.push({s,sh,px,a:Date.now()})}
   store.set('ss.port',S.port);S.edit=null;S.prefill='';document.activeElement.blur();renderPort();
   if(!S.data[s]||!S.data[s].q.c||S.data[s].lite){try{await loadFull(s)}catch(err){S.err=err.message;stamp()}renderPort();extrasFor(s)}});
 let tmr;document.addEventListener('input',e=>{

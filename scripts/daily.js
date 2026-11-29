@@ -54,6 +54,13 @@ const series=a=>Array.isArray(a)?a.filter(x=>num(x.v)!==null&&x.period).map(x=>(
   const spyQ=await api('quote',{symbol:'SPY'}),spy=spyQ&&num(spyQ.c)>0?num(spyQ.c):(prev.spy&&prev.spy.c)||null;
   write('market.json',{t:NOW,spy:{c:spy,dp:spyQ&&num(spyQ.dp)},stocks});
   console.log(`Saved ${Object.keys(stocks).length} stocks.`);
+  // daily price history (about 400 days) for the portfolio chart
+  const PR=read('prices.json',{d:[],p:{}});let idx=PR.d.indexOf(TODAY);if(idx<0){PR.d.push(TODAY);idx=PR.d.length-1}
+  const putP=(s,c)=>{const arr=PR.p[s]||(PR.p[s]=[]);while(arr.length<PR.d.length)arr.push(null);arr[idx]=c};
+  for(const s in stocks)if(stocks[s].q&&stocks[s].q.c)putP(s,stocks[s].q.c);if(spy)putP('SPY',spy);
+  for(const s in PR.p)while(PR.p[s].length<PR.d.length)PR.p[s].push(null);
+  if(PR.d.length>400){const cut=PR.d.length-400;PR.d=PR.d.slice(cut);for(const s in PR.p)PR.p[s]=PR.p[s].slice(cut)}
+  write('prices.json',PR);
 
   // ranked lists from the smoothed scores; at least 70% of indicators needed to be ranked
   const ok=Object.entries(stocks).filter(([s,d])=>d.sc&&d.sc.n>=d.sc.N*0.7&&d.q&&d.q.c);
