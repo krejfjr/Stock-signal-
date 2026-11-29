@@ -66,4 +66,7 @@ grant execute on function public.admin_set_banned(uuid, boolean) to authenticate
 grant execute on function public.admin_clear_data(uuid) to authenticated;
 
 -- Make yourself the admin: create your account in the app first, then put your email below and run just this line.
+-- The admins list is only read through the functions above
+revoke all on table public.admins from anon, authenticated;
+
 -- insert into public.admins (user_id) select id from auth.users where email = 'YOUR-EMAIL@example.com';
