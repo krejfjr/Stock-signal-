@@ -52,7 +52,9 @@ function intrinsic(dc){if(!dc)return null;const{f,g1,g2,r,tg,nc}=dc;if(!(f>0)||!
   const tv=x*(1+tg/100)/((r-tg)/100),ptv=tv/(1+r/100)**10;return{v:pv+ptv+(nc||0),pv,ptv}}
 
 // Margins far above the company's usual level suggest a cyclical peak
-function peakFlag(d){const m=d.m||{},h=d.hist&&d.hist.margin,mh=h&&h.length>=8?median(h.map(x=>x.v)):null;
+// typical (median) past P/E and margin: from the full history when loaded, otherwise from the medians the daily job saves
+function histMed(d,k){const h=d.hist&&d.hist[k];if(h&&h.length>=8)return median(h.map(x=>k==='pe'?(x.v>0?x.v:null):x.v));return d.hm&&num(d.hm[k])!==null?d.hm[k]:null}
+function peakFlag(d){const m=d.m||{},mh=histMed(d,'margin');
   if(m.margin>0&&mh>0){const r=m.margin/mh;return r>1.6?2:r>1.25?1:0}
   return m.epsG>150&&m.margin>40?2:0}
 
@@ -73,7 +75,7 @@ function scoreOne(sym,d,ctx,dc){
   else{const peg=pegOf(m);if(peg!==null){const p=P('peg',peg);if(p!==null)add('Value','peg','PEG',peg.toFixed(2),ptsFrom(p,true),word(p,true,'Better value for its growth','Worse value for its growth'))}
     if(m.pfcf!=null){if(m.pfcf<=0)add('Value','pfcf','Price / FCF','negative',-2,'Burning cash');else{const p=P('pfcf',m.pfcf);if(p!==null)add('Value','pfcf','Price / FCF',m.pfcf.toFixed(1),ptsFrom(p,true),word(p,true,'Cheaper on cash flow','Pricier on cash flow'))}}
     if(!(m.pe>0)&&m.ps>0&&m.revG>0){const r=m.ps/Math.min(m.revG,100);add('Value','psg','Price/sales vs growth',r.toFixed(2),band(r,[0.25,0.5,1,2],[2,1,0,-1,-2]),r<0.5?'Sales growth justifies the price':r<1?'Fair for its growth':'Price runs ahead of sales growth')}}
-  const hm=d.hist&&d.hist.pe&&d.hist.pe.length>=8?median(d.hist.pe.map(x=>x.v>0?x.v:null)):null;
+  const hm=histMed(d,'pe');
   if(m.pe>0&&hm>0){const r=m.pe/hm;add('Value','pehist','P/E vs own history',r.toFixed(2)+'×',band(r,[0.7,0.9,1.1,1.4],[2,1,0,-1,-2]),r<0.9?'Cheap by its own history':r>1.1?'Expensive by its own history':'Normal for this company')}
   if(!fin){const iv=intrinsic(dc||autoDCF(d));if(iv){const u=iv.v/c-1;add('Value','dcf',dc&&!dc.auto?'Your DCF value':'DCF value',(u>=0?'+':'')+Math.round(u*100)+'%',band(u,[-0.3,-0.1,0.1,0.3],[-2,-1,0,1,2]),u>0.1?'Below its estimated value':u<-0.1?'Above its estimated value':'Close to its estimated value')}}
   // Growth

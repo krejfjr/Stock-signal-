@@ -258,7 +258,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 27.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 28.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="score.js"></script>
@@ -328,7 +328,7 @@ const DEMO={
  SPCX:{name:'SpaceX',q:{c:147,dp:4.07},m:{revG:161,pe:null,eps:-0.68,epsG:null,pfcf:-50.9,margin:null,roe:null,de:null,hi:225.64,lo:104.83,mcap:1996000,mom:null},rec:null,dcf:{f:-2.89,g1:10,g2:5,r:12,tg:3,nc:3.75}},
  ANT:{name:'Anthropic',q:{c:91.88,dp:10.98},m:{revG:1300,pe:null,eps:-9,epsG:null,pfcf:null,margin:-343,roe:null,de:null,hi:115.10,lo:73.85,mcap:1130000,ps:32,mom:null},rec:null,dcf:{f:null,g1:10,g2:5,r:12,tg:3,nc:0}}
 };
-const calls=[];async function slot(bg){for(;;){const now=Date.now();while(calls.length&&now-calls[0]>60000)calls.shift();if(calls.length<(bg?36:55)){calls.push(now);return}if(bg){await new Promise(r=>setTimeout(r,2000));continue}await new Promise(r=>setTimeout(r,60050-(now-calls[0])))}}
+const calls=[];async function slot(bg){for(;;){const now=Date.now();while(calls.length&&now-calls[0]>60000)calls.shift();if(bg==='try'){if(calls.length<55){calls.push(now);return}throw new Error('busy')}if(calls.length<(bg?36:55)){calls.push(now);return}if(bg){await new Promise(r=>setTimeout(r,2000));continue}await new Promise(r=>setTimeout(r,60050-(now-calls[0])))}}
 const peerCache=store.get('ss.peers',{});const med=a=>{const v=a.filter(x=>num(x)!==null).sort((x,y)=>x-y);return v.length?(v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2):null};
 const ymd=d=>d.toISOString().slice(0,10);
 const sym403=s=>(s?s+' isn\u2019t':'This isn\u2019t')+' available on the free Finnhub plan.';
@@ -569,7 +569,8 @@ function rankRow(s,i,best){const d=S.data[s],sc=score(s);return `<li class="rw" 
 
 // ---------- home ----------
 const uniSyms=()=>S.mk?Object.keys(S.mk.stocks):UNI.map(u=>u[0]);
-function ranked(){const syms=[...new Set([...uniSyms(),...S.list,...S.port.map(h=>h.s)])];
+let RK=null;function ranked(){if(RK&&Date.now()-RK.t<4000&&RK.ctx===CTX)return RK.v;const v=ranked0();RK={t:Date.now(),ctx:CTX,v};return v}
+function ranked0(){const syms=[...new Set([...uniSyms(),...S.list,...S.port.map(h=>h.s)])];
   const rows=syms.map(s=>({s,sc:S.data[s]&&S.data[s].q&&S.data[s].q.c?score(s):null})).filter(r=>r.sc&&r.sc.s!=null&&r.sc.n>=r.sc.N*0.5);
   return{buys:rows.filter(r=>r.sc.v==='Buy').sort((a,b)=>b.sc.s-a.sc.s).slice(0,10),sells:rows.filter(r=>r.sc.v==='Sell').sort((a,b)=>a.sc.s-b.sc.s).slice(0,10),n:rows.length}}
 function portCard(ps){
@@ -1004,7 +1005,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=27;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
+const APPV=28;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
   if(m&&+m[1]>APPV){let last=0;try{last=+sessionStorage.getItem('ss.reload')||0}catch(e){}if(Date.now()-last<6e4)return;try{sessionStorage.setItem('ss.reload',Date.now())}catch(e){}
     if('caches' in window){try{const c=await caches.open('signal-v1'),base=location.origin+location.pathname.replace(/index\.html$/,'');await c.put(new Request(base+'index.html'),new Response(t,{headers:{'content-type':'text/html'}}));const sc=await fetch('score.js?v='+Date.now(),{cache:'no-store'});if(sc.ok)await c.put(new Request(base+'score.js'),sc)}catch(e){}}
     location.reload()}}catch(e){}}
@@ -1031,12 +1032,15 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='pform')return;e.p
 let tmr;document.addEventListener('input',e=>{
   if(e.target.closest('#detail')){const k=e.target.dataset.k;if(!k)return;const dc={...dcfOf(S.sel),auto:false},v=parseFloat(e.target.value);dc[k]=isFinite(v)?v:null;S.dcf[S.sel]=dc;const o=document.getElementById('o-'+k);if(o)o.textContent=e.target.value+'%';store.set('ss.dcf2',S.dcf);updateLive();return}
   if(!e.target.classList.contains('sq'))return;const inp=e.target,ul=inp.nextElementSibling,q=inp.value.trim();clearTimeout(tmr);if(!q){ul.innerHTML='';return}
-  tmr=setTimeout(async()=>{let items=[];const ql=q.toLowerCase();
-    const local=[...(S.mk?Object.entries(S.mk.stocks).map(([s,d])=>[s,d.name||s]):UNI),...Object.entries(DEMO).map(([s,d])=>[s,d.name])].filter(([s,n])=>s.toLowerCase().startsWith(ql)||n.toLowerCase().includes(ql));
-    for(const [s,n] of local)if(!items.find(x=>x.s===s))items.push({s,n});
-    if(live()){try{const r=await api('search',{q});for(const x of (r.result||[]))if(!x.symbol.includes('.')&&!items.find(y=>y.s===x.symbol))items.push({s:x.symbol,n:x.description})}catch(err){S.err=err.message;stamp()}}
-    else if(!items.length&&/^[A-Za-z]{1,5}$/.test(q))items=[{s:q.toUpperCase(),n:'Add your key to load live data'}];
-    ul.innerHTML=items.slice(0,8).map(x=>`<li data-open="${esc(x.s)}" tabindex="0"><span class="co">${logo(x.s,28)}<b>${esc(x.s)}</b></span><span class="muted" style="text-align:right">${esc(x.n)}</span></li>`).join('')||'<li class="muted">No matches</li>'},300)});
+  const ql=q.toLowerCase(),row=x=>`<li data-open="${esc(x.s)}" tabindex="0"><span class="co">${logo(x.s,28)}<b>${esc(x.s)}</b></span><span class="muted" style="text-align:right">${esc(x.n)}</span></li>`;
+    const all=S.mk?Object.entries(S.mk.stocks).map(([s,d])=>[s,d.name||s]):UNI,items=[];
+    for(const [s,n] of [...all,...Object.entries(DEMO).map(([s,d])=>[s,d.name])]){const sl=s.toLowerCase(),nl=(n||'').toLowerCase();const r=sl===ql?0:sl.startsWith(ql)?1:nl.startsWith(ql)?2:nl.includes(ql)?3:-1;if(r>=0&&!items.find(x=>x.s===s))items.push({s,n,r})}
+    items.sort((a,b)=>a.r-b.r||a.s.length-b.s.length);
+    const show=()=>{if(inp.value.trim()!==q)return;ul.innerHTML=items.slice(0,8).map(row).join('')||(live()?'<li class="muted">Searching…</li>':/^[A-Za-z]{1,5}$/.test(q)?row({s:q.toUpperCase(),n:'Add your key to load live data'}):'<li class="muted">No matches</li>')};
+    show();
+    if(!live()||items.length>=8)return;
+    tmr=setTimeout(async()=>{try{const r=await api('search',{q},'try');for(const x of (r.result||[]))if(!x.symbol.includes('.')&&!items.find(y=>y.s===x.symbol))items.push({s:x.symbol,n:x.description,r:9})}catch(err){}
+      if(inp.value.trim()!==q)return;ul.innerHTML=items.slice(0,8).map(row).join('')||'<li class="muted">No matches</li>'},350)});
 $('#back').addEventListener('click',()=>{if(history.length>1)history.back();else location.hash='home'});
 $('#star').addEventListener('click',()=>{const s=S.sel;if(S.list.includes(s))S.list=S.list.filter(x=>x!==s);else S.list.push(s);store.set('ss.list',S.list);updStar()});
 $('#toPort').addEventListener('click',()=>{S.edit=null;S.prefill=S.sel;location.hash='port';setTimeout(()=>{const n=$('#pf-n');if(n)n.focus()},50)});

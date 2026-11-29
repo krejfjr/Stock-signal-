@@ -11,6 +11,7 @@ const APP_URL=process.env.APP_URL||'https://krejfjr.github.io/Stock-signal-/';
 if(!KEY){console.error('FINNHUB_KEY is not set. Add it under Settings > Secrets and variables > Actions.');process.exit(1)}
 const DATA=path.join(__dirname,'..','data');fs.mkdirSync(path.join(DATA,'p'),{recursive:true});
 const read=(f,d)=>{try{return JSON.parse(fs.readFileSync(path.join(DATA,f),'utf8'))}catch(e){return d}};
+const HIST=read('hist.json',{}); // full P/E and margin history, kept on the server only
 const write=(f,v)=>fs.writeFileSync(path.join(DATA,f),JSON.stringify(v,(k,x)=>typeof x==='number'&&!Number.isInteger(x)?+x.toFixed(4):x));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const num=SS.num,NOW=+process.env.NOW_MS||Date.now(),TODAY=new Date(NOW).toISOString().slice(0,10),DAY=864e5,WEEK=7*DAY;
@@ -105,7 +106,7 @@ async function push(title,body,{tags='chart_with_upwards_trend',prio=3}={}){
     const d={name:old.name||name,ind:old.ind||null,q:{c:num(q.c),dp:num(q.dp)},m:SS.metr(mt.metric,null),
       hist:{pe:series(mt.series&&mt.series.quarterly&&(mt.series.quarterly.peTTM||mt.series.quarterly.pe)),margin:series(mt.series&&mt.series.quarterly&&mt.series.quarterly.netMargin)},
       logo:old.logo||null,rec:old.rec||null,recT:old.recT||0,earn:old.earn||[],earnT:old.earnT||0,shares:old.shares||[],profT:old.profT||0,sh:old.sh||[]};
-    if(!d.hist.pe.length&&old.hist)d.hist=old.hist;
+    if(!d.hist.pe.length){const oh=HIST[sym]||old.hist;if(oh)d.hist=oh}
     if(full!==false&&due(i,d.profT)){const p=await api('stock/profile2',{symbol:sym});if(p&&p.name){d.name=p.name;if(p.logo)d.logo=p.logo;d.ind=p.finnhubIndustry||d.ind;d.m.mcap=num(p.marketCapitalization);
       if(num(p.shareOutstanding)>0){d.shares=d.shares.filter(x=>NOW-x.t<400*DAY);d.shares.push({t:NOW,v:p.shareOutstanding})}}d.profT=NOW}
     else if(old.m)d.m.mcap=old.m.mcap;
@@ -127,7 +128,11 @@ async function push(title,body,{tags='chart_with_upwards_trend',prio=3}={}){
   try{const j=await(await fetch('https://api.frankfurter.app/latest?from=USD&to=GBP')).json();if(j&&j.rates&&num(j.rates.GBP))fx={GBP:j.rates.GBP,d:j.date}}catch(e){}
   // keep today's list of changes if the job runs twice in one day
   const ch=prev.changesD===TODAY&&!changes.length?(prev.changes||[]):changes;
-  write('market.json',{t:NOW,spy:{c:spy,dp:spyQ&&num(spyQ.dp)},fx,changes:ch,changesD:TODAY,prevT:prev.t||null,stocks});
+  const slim={};for(const sym in stocks){const d=stocks[sym];if(d.hist)HIST[sym]=d.hist;
+    const med=k=>{const h=d.hist&&d.hist[k];if(!h||h.length<8)return null;const v=h.map(x=>k==='pe'?(x.v>0?x.v:null):x.v).filter(x=>x!=null).sort((a,b)=>a-b);return v.length?+(v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2).toFixed(2):null};
+    const {hist,...rest}=d;slim[sym]={...rest,hm:{pe:med('pe'),margin:med('margin')}}}
+  write('hist.json',HIST);
+  write('market.json',{t:NOW,spy:{c:spy,dp:spyQ&&num(spyQ.dp)},fx,changes:ch,changesD:TODAY,prevT:prev.t||null,stocks:slim});
   console.log(`Saved ${Object.keys(stocks).length} stocks, ${changes.length} rating changes.`);
 
   // daily price history, one small file per stock (about 400 days) for charts
