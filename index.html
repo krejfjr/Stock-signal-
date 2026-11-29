@@ -13,12 +13,12 @@
 <link rel="manifest" href="manifest.json">
 <title>Stock Signal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: calm, clean brokerage app — numbers first, plain words, every term explained on tap
    IDEA: a pocket markets desk: home ranks the market, watchlist, and a mirror of your real portfolio
    PICTURE: ranked buy/sell cards on home; portfolio value with allocation bar; stock page with score scale
-   COLOUR and TYPE: soft grey ground, white cards, ink text, red accent, green/blue/red for buy/hold/sell; Inter, Source Serif 4 for big figures
+   COLOUR and TYPE: clean fintech - white ground, ink text, green for gains and buys, red for losses and sells, tinted score chips; Manrope throughout, heavy tight figures
    LAYOUT: sticky app bar; bottom tab bar on phones, tabs in the bar on desktop; single column on phones */
 :root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#0b1116);--card:light-dark(#fff,#141d24);--ink:light-dark(#111418,#eef2f4);--mut:light-dark(#69737d,#93a1ab);--pan:light-dark(#eef2f5,#1c2830);--line:light-dark(#e3e7eb,#25333c);--red:#e3120b;--sl:light-dark(#2e6f8e,#6fb3d4);--buy:light-dark(#16804a,#46c47f);--sell:light-dark(#c8102e,#ff6b6b);--hold:light-dark(#2e6f8e,#6fb3d4)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -145,6 +145,25 @@ tr.me td{font-weight:600;background:var(--pan)}tr.medr td{color:var(--mut);font-
 td a.add{font-weight:600;text-decoration:none}
 details{margin-top:10px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 
+
+/* Style A: clean fintech */
+:root{--bg:light-dark(#ffffff,#0b0d10);--card:light-dark(#ffffff,#121519);--ink:light-dark(#0e1116,#f2f4f7);--mut:light-dark(#6b7280,#8b95a1);--pan:light-dark(#f4f5f7,#1a1e24);--line:light-dark(#eceef2,#20252c);--red:light-dark(#0e1116,#f2f4f7);--sl:light-dark(#2563eb,#60a5fa);--buy:light-dark(#00a86b,#2fd38f);--sell:light-dark(#e5484d,#ff6b6b);--hold:light-dark(#6b7280,#9aa4b1);--buyT:light-dark(#e6f7f0,#0f2a20);--buyD:light-dark(#00754a,#5fe3a8);--sellT:light-dark(#fdecec,#2e1416);--sellD:light-dark(#b42318,#ff8a8a);--holdT:light-dark(#f1f3f5,#1d2229);--holdD:light-dark(#4b5563,#b8c0cc);--trimT:light-dark(#fff4e5,#2b2010);--trimD:light-dark(#b45309,#fbbf24)}
+body{font-family:Manrope,system-ui,sans-serif}
+h2{font-weight:800;letter-spacing:-.025em}h3{font-weight:800;letter-spacing:-.01em}
+.pv,.big{font-family:Manrope,system-ui,sans-serif;font-weight:800;letter-spacing:-.035em}
+.card{border-radius:22px}
+button{font-weight:700;border-radius:12px}
+.logo{font-weight:800;letter-spacing:-.03em;font-size:21px}
+.nav a{font-weight:700}
+.sc{font-weight:800;border-radius:12px;background:var(--holdT);color:var(--holdD)}
+.sc.b-Buy{background:var(--buyT);color:var(--buyD)}.sc.b-Sell{background:var(--sellT);color:var(--sellD)}.sc.b-Hold{background:var(--holdT);color:var(--holdD)}.sc.b-n{background:var(--pan);color:var(--mut)}
+.chipA{background:var(--holdT);color:var(--holdD)}.a-buy{background:var(--buyT);color:var(--buyD)}.a-sell{background:var(--sellT);color:var(--sellD)}.a-trim{background:var(--trimT);color:var(--trimD)}.a-hold{background:var(--holdT);color:var(--holdD)}.a-n{background:var(--pan);color:var(--mut)}
+.tabs button{border-radius:99px;border-color:transparent;background:transparent;color:var(--mut)}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.gauge{border-radius:18px}.grid div{border-radius:14px}
+.sl input[type=range]{accent-color:var(--buy)}
+input[type=text],input[type=number],input[type=search]{background:var(--pan);border-color:transparent}
+.res{border-radius:14px}
 .tr{display:grid;grid-template-columns:9.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center;margin:10px 0;font-size:14px}
 .tr .trk{position:relative;height:22px;background:var(--pan);border-radius:5px}
 .tr .trk i{position:absolute;top:0;bottom:0;border-radius:5px}.tr .trk b{position:absolute;top:-3px;bottom:-3px;left:50%;width:1.5px;background:var(--mut)}
@@ -161,7 +180,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
 </head>
 <body>
 <header class="appbar"><div class="in">
-  <a class="logo" href="#home" aria-label="Stock Signal home"><svg viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="7" fill="#e3120b"/><rect x="6" y="17" width="3.6" height="7" rx="1" fill="#fff"/><rect x="11.4" y="13" width="3.6" height="11" rx="1" fill="#fff"/><rect x="16.8" y="15" width="3.6" height="9" rx="1" fill="#fff"/><rect x="22.2" y="9" width="3.6" height="15" rx="1" fill="#fff"/><path d="M7 15l6-5 5 2.5 7-6.5" stroke="#111418" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Signal</a>
+  <a class="logo" href="#home" aria-label="Stock Signal home"><svg viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#00a86b"/><rect x="6" y="17" width="3.6" height="7" rx="1" fill="#fff"/><rect x="11.4" y="13" width="3.6" height="11" rx="1" fill="#fff"/><rect x="16.8" y="15" width="3.6" height="9" rx="1" fill="#fff"/><rect x="22.2" y="9" width="3.6" height="15" rx="1" fill="#fff"/><path d="M7 15l6-5 5 2.5 7-6.5" stroke="#0e1116" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>signal</a>
   <nav class="nav" aria-label="Main">
     <a href="#home" data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
     <a href="#watch" data-v="watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>Watchlist</a>
@@ -187,7 +206,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 15.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 16.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="score.js"></script>
 <script>
@@ -535,7 +554,7 @@ function drawPort(){const s=$('#pvchart');if(pvro)pvro.disconnect();if(!s)return
     const line=k=>pts.map((p,i)=>(i?'L':'M')+X(p.t).toFixed(1)+','+Y(p[k]).toFixed(1)).join('');
     const area=line('v')+`L${X(t1).toFixed(1)},${H-B}L${X(t0).toFixed(1)},${H-B}Z`;
     const fmtD=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
-    s.innerHTML=`<defs><linearGradient id="pvg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${up?'#16804a':'#c8102e'}" stop-opacity=".22"/><stop offset="1" stop-color="${up?'#16804a':'#c8102e'}" stop-opacity="0"/></linearGradient></defs>`
+    s.innerHTML=`<defs><linearGradient id="pvg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${up?'#00a86b':'#e5484d'}" stop-opacity=".22"/><stop offset="1" stop-color="${up?'#00a86b':'#e5484d'}" stop-opacity="0"/></linearGradient></defs>`
       +[lo,(lo+hi)/2,hi].map(v=>`<text x="${L-6}" y="${Y(v)+4}" font-size="12" text-anchor="end" fill="var(--mut)">$${esc(f(v,0))}</text>`).join('')
       +`<text x="${L}" y="${H-5}" font-size="12" fill="var(--mut)">${esc(fmtD(t0))}</text><text x="${W-Rr}" y="${H-5}" font-size="12" text-anchor="end" fill="var(--mut)">${esc(fmtD(t1))}</text>`
       +`<path d="${area}" fill="url(#pvg)"/><path d="${line('inv')}" fill="none" stroke="var(--mut)" stroke-width="1.5" stroke-dasharray="4 4"/><path d="${line('v')}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>`
@@ -565,7 +584,7 @@ function advise(r){
   if(iv&&r.c>iv.v*1.2&&sc.s<6.5)return{a:'Trim',c:'a-trim',w:'Trading well above its estimated fair value',lv};
   if(sc.s>=6.5&&(!iv||r.c<iv.v))return{a:'Buy more',c:'a-buy',w:`Strong score (${f(sc.s,1)}/10): ${why(sc,true)}`,lv};
   return{a:'Hold',c:'a-hold',w:`Score ${f(sc.s,1)}/10`+(sc.warn?' · '+sc.warn.split('.')[0]:''),lv}}
-const COLS=['#e3120b','#2e6f8e','#16804a','#c46a00','#7b4bb7','#0f9bb0','#b0306a','#6b7a86'];
+const COLS=['#0e1116','#00a86b','#2563eb','#f59e0b','#8b5cf6','#06b6d4','#ec4899','#9ca3af'];
 function renderPort(){
   const el=$('#v-port');if(el.contains(document.activeElement)&&document.activeElement.matches('input'))return;
   const ps=portStats(),e=S.edit!=null?S.port[S.edit]:null;
@@ -729,7 +748,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=15;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);if(m&&+m[1]>APPV)location.reload()}catch(e){}}
+const APPV=16;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);if(m&&+m[1]>APPV)location.reload()}catch(e){}}
 setInterval(checkVersion,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
 
 // ---------- events ----------
