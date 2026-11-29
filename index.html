@@ -186,7 +186,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 10.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 11.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script>
 {
@@ -623,6 +623,8 @@ function paperMark(){const P=S.paper;if(!P||!S.spy)return;for(const s in P.pos){
   const a=paperVal(P),b=P.spySh*S.spy,l=P.hist[P.hist.length-1];
   if(!l||Date.now()-l.t>3*36e5)P.hist.push({t:Date.now(),a,b});else{l.a=a;l.b=b}savePaper()}
 async function paperTick(force){if(!live())return;const r=ranked();if(r.n<60)return;const spy=await getSpy();if(!spy)return;
+  for(const x of r.buys.slice(0,10)){try{const q=await api('quote',{symbol:x.s});if(num(q.c)){S.data[x.s].q.c=num(q.c);S.data[x.s].q.dp=num(q.dp)}}catch(e){}}
+  if(S.paper)for(const s of Object.keys(S.paper.pos)){try{const q=await api('quote',{symbol:s});if(num(q.c)&&S.data[s]){S.data[s].q.c=num(q.c);S.data[s].q.dp=num(q.dp)}}catch(e){}}
   if(!S.paper){S.paper={t:Date.now(),cash:1000,pos:{},log:[],hist:[],spy0:spy,spySh:1000/spy,lastT:Date.now()};paperBuy(S.paper);paperMark();return}
   const P=S.paper;if(!force&&Date.now()-P.lastT<864e5){paperMark();return}
   for(const s of Object.keys(P.pos)){const sc=pxOf(s)?score(s):null;if(sc&&sc.v==='Sell'){const px=pxOf(s),h=P.pos[s];P.cash+=h.sh*px;P.log.push({t:Date.now(),k:'Sell',s,sh:h.sh,px,pl:h.sh*px-h.cost});delete P.pos[s]}}
@@ -703,7 +705,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=10;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);if(m&&+m[1]>APPV)location.reload()}catch(e){}}
+const APPV=11;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);if(m&&+m[1]>APPV)location.reload()}catch(e){}}
 setInterval(checkVersion,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
 
 // ---------- events ----------
