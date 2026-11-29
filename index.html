@@ -12,6 +12,7 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
 <title>Stock Signal</title>
+<script>try{const t=JSON.parse(localStorage.getItem("ss.theme")||"\"auto\"");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -191,7 +192,9 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
   <button class="gear" id="keyBtn" aria-label="Data settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div></header>
 <main>
-  <section class="card keybox" id="keybox" style="margin-bottom:16px">
+  <section class="card keybox" id="keybox" style="margin-bottom:16px" aria-label="Settings">
+    <h3>Appearance</h3>
+    <div class="tabs" id="themeSel" role="group" aria-label="Colour theme" style="margin-bottom:18px"><button data-th="auto">Automatic</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>
     <h3>Live data</h3>
     <p class="muted" style="margin:0 0 10px">Paste your Finnhub API key (free at <a href="https://finnhub.io/register">finnhub.io/register</a>). It is saved only on this device.</p>
     <div class="row"><div style="flex:1 1 260px"><input type="text" id="keyIn" placeholder="Finnhub API key" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" name="fh-token-input"></div><button class="pri" id="keySave">Save</button><button id="keyTest">Test key</button><button id="keyClear">Use sample data</button></div>
@@ -206,7 +209,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 16.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 17.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="score.js"></script>
 <script>
@@ -748,7 +751,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=16;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);if(m&&+m[1]>APPV)location.reload()}catch(e){}}
+const APPV=17;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);if(m&&+m[1]>APPV)location.reload()}catch(e){}}
 setInterval(checkVersion,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
 
 // ---------- events ----------
@@ -788,6 +791,15 @@ $('#keyTest').addEventListener('click',async()=>{const k=$('#keyIn').value.repla
   try{const r=await fetch('https://finnhub.io/api/v1/quote?symbol=AAPL&token='+encodeURIComponent(k));let j=null;try{j=await r.json()}catch(e){}
     m.textContent=r.ok&&j&&num(j.c)?'✅ Key ending …'+k.slice(-4)+' works. Apple is $'+f(j.c,2)+'. Press Save.':'❌ Finnhub rejected it (HTTP '+r.status+(j&&j.error?': '+j.error:'')+'). Copy the code from the API Key box at the top of finnhub.io/dashboard.'}
   catch(e){m.textContent='❌ Couldn’t reach Finnhub. If this page is open inside another app, open it in Safari.'}});
+
+// ---------- colour theme ----------
+function applyTheme(t){const r=document.documentElement;if(t==='light'||t==='dark')r.dataset.theme=t;else delete r.dataset.theme;
+  const dark=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);const m=document.querySelector('meta[name=theme-color]');if(m)m.content=dark?'#0b0d10':'#ffffff';
+  for(const b of document.querySelectorAll('#themeSel button'))b.setAttribute('aria-pressed',b.dataset.th===t);
+  if(S.view==='port')drawPort();if(S.view==='stock')drawChart();if(S.view==='track')drawPaper()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-th]');if(!b)return;store.set('ss.theme',b.dataset.th);applyTheme(b.dataset.th)});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>applyTheme(store.get('ss.theme','auto')));
+applyTheme(store.get('ss.theme','auto'));
 if(!S.key)$('#keybox').classList.add('on');
 stamp();loadAll();
 }
