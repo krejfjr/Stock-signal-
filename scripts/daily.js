@@ -58,34 +58,38 @@ async function wikiAbout(U){
   const A=read('about.json',{}),todo=U.filter(([s])=>!A[s]||NOW-A[s].t>30*DAY),t0=Date.now();let n=0;
   const H={headers:{'User-Agent':'stock-signal (github.com/krejfjr/Stock-signal-)'}};
   const short=x=>{const parts=(x||'').replace(/\s+/g,' ').trim().split(/(?<=[a-z0-9\)]{2}\.)\s+(?=[A-Z])/);let out='';for(const p of parts){if(out&&(out+' '+p).length>340)break;out=out?out+' '+p:p;if(out.length>160)break}return out};
+  const get=async u=>{for(let i=0;i<4;i++){const r=await fetch(u,H);if(r.status===429||r.status>=500){await sleep(3000*(i+1));continue}return r}return null};
+  let fail=0,why='';
   const one=async([s,name,title,sub])=>{
-    try{let t=title||FTITLE[s];
-      if(!t){const q=await(await fetch('https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&format=json&srsearch='+encodeURIComponent(name+' company'),H)).json();t=q&&q.query&&q.query.search[0]&&q.query.search[0].title}
-      if(!t)return;
-      const r=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(decodeURIComponent(t)),H);if(!r.ok)return;const j=await r.json();
+    try{
+      const sum=async t=>{const r=await get('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(decodeURIComponent(t).replace(/ /g,'_')));if(!r||!r.ok)return null;const j=await r.json();return j&&j.extract&&j.type!=='disambiguation'?j:null};
+      // the page named in the index table, or the company's own name (most are the article title or redirect to it), then a search
+      let j=null;for(const t of [title,FTITLE[s],name,name&&name.replace(/,? (Inc\.?|Corp\.?|Corporation|Company|Co\.|plc|Ltd\.?|Holdings?|Group|Incorporated)$/i,'')].filter((x,i,a)=>x&&a.indexOf(x)===i)){j=await sum(t);if(j)break}
+      if(!j){const r=await get('https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&format=json&srsearch='+encodeURIComponent(name+' company'));const q=r&&r.ok?await r.json():null;const t=q&&q.query&&q.query.search[0]&&q.query.search[0].title;if(t)j=await sum(t)}
+      if(!j){fail++;why=why||'no page for '+s;return}
       const d=short(j.extract);if(!d)return;
       A[s]={t:NOW,d,u:j.content_urls&&j.content_urls.desktop&&j.content_urls.desktop.page,sub:sub||(A[s]&&A[s].sub)||null};n++}catch(e){}};
-  for(let i=0;i<todo.length&&Date.now()-t0<12*60e3;i+=4){await Promise.all(todo.slice(i,i+4).map(one));await sleep(300)}
-  write('about.json',A);console.log(`Company descriptions: ${n} updated, ${Object.keys(A).length} saved`)}
+  for(let i=0;i<todo.length&&Date.now()-t0<12*60e3;i+=2){await Promise.all(todo.slice(i,i+2).map(one));await sleep(250)}
+  write('about.json',A);console.log(`Company descriptions: ${n} updated, ${fail} failed${why?' (first: '+why+')':''}, ${Object.keys(A).length} saved`)}
 
 async function wikiList(page,min){
   const html=await(await fetch('https://en.wikipedia.org/wiki/'+page,{headers:{'User-Agent':'stock-signal (github.com/krejfjr/Stock-signal-)'}})).text();
   let best=[];
   for(const tbl of html.split('<table').slice(1)){const body=tbl.slice(0,tbl.indexOf('</table>')),list=[];
     for(const row of body.split('<tr')){const raw=row.split(/<td[^>]*>/).slice(1),cells=raw.map(c=>c.replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&#39;/g,"'").trim());
-      if(cells.length>=2&&/^[A-Z][A-Z.\-]{0,6}$/.test(cells[0])){const a=(raw[1]||'').match(/href="\/wiki\/([^"#?]+)"/);list.push([cells[0],cells[1],a?a[1]:null,cells.length>=4?cells[3]:null])}}
+      if(cells.length>=2&&/^[A-Z][A-Z.\-]{0,6}$/.test(cells[0])){const a=(raw[1]||'').match(/href="(?:[^"]*?\/wiki\/|\.\/)([^"#?:]+)"/);list.push([cells[0],cells[1],a?a[1]:null,cells.length>=4?cells[3]:null])}}
     if(list.length>best.length)best=list}
   if(best.length<min)throw new Error(page+' gave only '+best.length+' rows');return best}
 async function universe(){
   const U=read('universe.json',null);
-  if(U&&U.v===3&&NOW-U.t<WEEK&&U.list&&U.list.length>800)return U.list;
+  if(U&&U.v===4&&NOW-U.t<WEEK&&U.list&&U.list.length>800)return U.list;
   if(process.env.SKIP_WIKI)return U&&U.list||[...SS.UNI,...FOREIGN];
   let large=null,mid=null;
   try{large=await wikiList('List_of_S%26P_500_companies',400)}catch(e){console.log('Could not refresh the S&P 500 list: '+e.message)}
   try{mid=await wikiList('List_of_S%26P_400_companies',300)}catch(e){console.log('Could not refresh the S&P 400 list: '+e.message)}
   const old=U&&U.list||[];
   const list=[...(large||old),...(mid||[]),...FOREIGN];
-  if(large&&mid){write('universe.json',{t:NOW,v:3,list});console.log(`Universe: ${large.length} S&P 500 + ${mid.length} S&P 400 + ${FOREIGN.length} foreign`)}
+  if(large&&mid){write('universe.json',{t:NOW,v:4,list});console.log(`Universe: ${large.length} S&P 500 + ${mid.length} S&P 400 + ${FOREIGN.length} foreign`)}
   return list.length?list:[...SS.UNI,...FOREIGN]}
 
 async function push(title,body,{tags='chart_with_upwards_trend',prio=3}={}){
