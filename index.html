@@ -201,6 +201,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
 </div></header>
 <main>
   <section class="card keybox" id="keybox" style="margin-bottom:16px" aria-label="Settings">
+    <div id="acct" hidden><h3>Account</h3><div id="acctBody"></div><p class="muted" id="acctMsg" style="margin:8px 0 0" aria-live="polite"></p><div style="height:14px"></div></div>
     <h3>Appearance</h3>
     <div class="tabs" id="themeSel" role="group" aria-label="Colour theme" style="margin-bottom:18px"><button data-th="auto">Automatic</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>
     <details open><summary><h3 style="margin:0">Live data</h3></summary>
@@ -250,8 +251,9 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 20.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 21.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
+<script src="config.js"></script>
 <script src="score.js"></script>
 <script>
 {
@@ -259,7 +261,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>(typeof v==='number'&&isFinite(v))?v:null;
 const f=(v,d=1)=>num(v)===null?'—':v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
-const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(window.__sigSync)window.__sigSync(k)}};
 
 const G={
 peind:['P/E vs industry','This company’s P/E divided by the median P/E of its closest competitors.','Below 1 means it is cheaper than similar companies; above 1 means pricier. Fairer than fixed cut-offs, because normal P/Es differ a lot by industry.'],
@@ -570,7 +572,7 @@ function renderHome(){
   const el=$('#v-home');if(el.contains(document.activeElement)&&document.activeElement.matches('input'))return;
   const r=ranked(),ps=portStats(),tot=UNI.length,done=UNI.filter(u=>fresh(u[0])).length;
   const empty=sell=>`<div class="empty">${live()&&done<tot?'Scoring companies…':sell?'No stocks score 3.5 or below right now.':'No stocks score 6.5 or above right now.'}</div>`;
-  el.innerHTML=`<div class="stack-g">${searchHTML('h')}${portCard(ps)}
+  el.innerHTML=`<div class="stack-g">${acctPrompt()}${searchHTML('h')}${portCard(ps)}
   ${changesHTML()}
   <div class="two">
     <div class="card"><div class="head"><h3>Top buys ${ib('rank')}</h3><span class="pill">Highest scores</span></div>${r.buys.length?`<ul class="rows">${r.buys.map((x,i)=>rankRow(x.s,i,true)).join('')}</ul>`:empty(false)}</div>
@@ -874,7 +876,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=20;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
+const APPV=21;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
   if(m&&+m[1]>APPV){let last=0;try{last=+sessionStorage.getItem('ss.reload')||0}catch(e){}if(Date.now()-last<6e4)return;try{sessionStorage.setItem('ss.reload',Date.now())}catch(e){}
     if('caches' in window){try{const c=await caches.open('signal-v1'),base=location.origin+location.pathname.replace(/index\.html$/,'');await c.put(new Request(base+'index.html'),new Response(t,{headers:{'content-type':'text/html'}}));const sc=await fetch('score.js?v='+Date.now(),{cache:'no-store'});if(sc.ok)await c.put(new Request(base+'score.js'),sc)}catch(e){}}
     location.reload()}}catch(e){}}
@@ -972,6 +974,63 @@ document.addEventListener('click',e=>{const id=e.target.id;if(id!=='t212Replace'
   (async()=>{for(const h of add)if(!S.data[h.s]||!S.data[h.s].q||!S.data[h.s].q.c){try{await loadFull(h.s)}catch(x){}}loadPfiles();location.hash='port';renderPort()})()});
 // ---------- offline and instant start ----------
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+// ---------- accounts and cloud sync (Supabase) ----------
+const CFG=window.SIGNAL_CONFIG||{};
+const SYNC=['ss.list','ss.port','ss.dcf2','ss.phist','ss.theme','ss.prange','ss.prr','ss.prm','ss.cur','ss.ntfy','ss.key','ss.td'];
+let sb=null,user=null,syncTimer=null,recovering=false;
+const acctOn=()=>!!(CFG.supabaseUrl&&CFG.supabaseKey);
+const acctMsg=t=>{const m=$('#acctMsg');if(m)m.textContent=t};
+function acctPrompt(){if(!acctOn()||user||store.get('ss.noacct',false))return '';
+  return `<div class="card"><div class="head"><div><h3>Keep your portfolio safe</h3><p class="muted" style="margin:0">Create a free account and your portfolio, watchlist and settings are saved online and sync to any device.</p></div><div class="row"><button class="pri" id="acctGo">Create account</button><button class="ghost" id="acctLater">Not now</button></div></div></div>`}
+function loadSb(){return new Promise((res,rej)=>{if(window.supabase)return res();const el=document.createElement('script');el.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';el.onload=res;el.onerror=()=>rej(new Error('Couldn’t load the account service. Check your connection.'));document.head.appendChild(el)})}
+function localPack(){const d={};for(const k of SYNC){try{const v=localStorage.getItem(k);if(v!=null)d[k]=JSON.parse(v)}catch(e){}}return d}
+async function pushNow(){if(!sb||!user)return;const t=new Date().toISOString();
+  const {error}=await sb.from('user_data').upsert({user_id:user.id,data:localPack(),updated_at:t});
+  if(error){acctMsg('Couldn’t save to your account: '+error.message);return}
+  try{localStorage.setItem('ss.syncT',JSON.stringify(t));localStorage.removeItem('ss.dirty')}catch(e){}acctRender()}
+window.__sigSync=k=>{if(!SYNC.includes(k))return;try{localStorage.setItem('ss.dirty','1')}catch(e){}if(!user)return;clearTimeout(syncTimer);syncTimer=setTimeout(pushNow,1500)};
+async function pull(){if(!sb||!user)return;
+  const {data,error}=await sb.from('user_data').select('data,updated_at').eq('user_id',user.id).maybeSingle();
+  if(error){acctMsg('Couldn’t load your account: '+error.message);return}
+  const localT=store.get('ss.syncT',''),dirty=localStorage.getItem('ss.dirty')==='1';
+  if(!data||(dirty&&localT&&data.updated_at<=localT)||(dirty&&!localT&&!data)){await pushNow();return}
+  if(!localT||data.updated_at>localT){for(const k of SYNC){try{if(k in data.data)localStorage.setItem(k,JSON.stringify(data.data[k]));else localStorage.removeItem(k)}catch(e){}}
+    try{localStorage.setItem('ss.syncT',JSON.stringify(data.updated_at));localStorage.removeItem('ss.dirty')}catch(e){}
+    location.reload();return}
+  if(dirty)await pushNow()}
+function acctRender(){const box=$('#acct');if(!box)return;box.hidden=!acctOn();if(!acctOn())return;const b=$('#acctBody');
+  if(recovering){b.innerHTML=`<p class="muted" style="margin:0 0 8px">Choose a new password.</p><div class="row"><div style="flex:1 1 220px"><input type="password" id="acNew" placeholder="New password (8+ characters)" autocomplete="new-password"></div><button class="pri" id="acSetPw">Save password</button></div>`;return}
+  if(user){const t=store.get('ss.syncT','');b.innerHTML=`<div class="row" style="justify-content:space-between"><div><b>${esc(user.email)}</b><div class="muted">${t?'Saved to your account '+esc(new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):'Saving…'}</div></div><button id="acOut">Sign out</button></div>`;return}
+  b.innerHTML=`<p class="muted" style="margin:0 0 8px">Sign in to save your portfolio, watchlist, settings and keys online and use them on any device.</p>
+    <div class="stack-g" style="max-width:420px"><input type="text" id="acEmail" placeholder="you@example.com" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" aria-label="Email"><input type="password" id="acPw" placeholder="Password (8+ characters)" autocomplete="current-password" aria-label="Password">
+    <div class="row"><button class="pri" id="acIn">Log in</button><button id="acUp">Create account</button><button class="ghost" id="acForgot">Forgot password?</button></div></div>`}
+async function acctInit(){if(!acctOn())return;acctRender();
+  try{await loadSb()}catch(e){acctMsg(e.message);return}
+  sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'ss.auth'}});
+  sb.auth.onAuthStateChange((ev,session)=>{const was=user&&user.id;user=session&&session.user||null;
+    if(ev==='PASSWORD_RECOVERY'){recovering=true;$('#keybox').classList.add('on');scrollTo(0,0)}
+    if(/access_token|error_description/.test(location.hash))history.replaceState(null,'',location.pathname+'#home');
+    acctRender();if(S.view==='home')renderHome();
+    if(user&&user.id!==was&&!recovering)pull()});
+  const {data}=await sb.auth.getSession();user=data&&data.session&&data.session.user||null;acctRender();if(user)pull()}
+document.addEventListener('click',async e=>{const id=e.target.id;if(!/^ac|^acct/.test(id))return;
+  if(id==='acctGo'){$('#keybox').classList.add('on');acctRender();scrollTo(0,0);const em=$('#acEmail');if(em)em.focus();return}
+  if(id==='acctLater'){store.set('ss.noacct',true);renderHome();return}
+  if(!sb){acctMsg('The account service is still loading. Try again in a moment.');return}
+  const email=($('#acEmail')||{}).value,pw=($('#acPw')||{}).value;
+  if(id==='acIn'||id==='acUp'){if(!email||!/@/.test(email)){acctMsg('Enter your email address.');return}if(!pw||pw.length<8){acctMsg('Use a password of at least 8 characters.');return}
+    e.target.disabled=true;acctMsg(id==='acIn'?'Logging in…':'Creating your account…');
+    const r=id==='acIn'?await sb.auth.signInWithPassword({email,password:pw}):await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:location.origin+location.pathname}});
+    e.target.disabled=false;
+    if(r.error){acctMsg(/invalid login/i.test(r.error.message)?'Wrong email or password.':/confirm/i.test(r.error.message)?'Please confirm your email first: open the link we sent you.':r.error.message);return}
+    if(id==='acUp'&&!r.data.session){acctMsg('Almost done: open the confirmation link we emailed to '+email+', then log in here.');return}
+    acctMsg(id==='acIn'?'Logged in.':'Account created. Your data is now saved online.');return}
+  if(id==='acForgot'){if(!email||!/@/.test(email)){acctMsg('Enter your email above first.');return}const r=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});acctMsg(r.error?r.error.message:'Check your email for a link to reset your password.');return}
+  if(id==='acSetPw'){const np=$('#acNew').value;if(!np||np.length<8){acctMsg('Use at least 8 characters.');return}const r=await sb.auth.updateUser({password:np});if(r.error){acctMsg(r.error.message);return}recovering=false;acctMsg('Password changed.');acctRender();pull();return}
+  if(id==='acOut'){if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='Tap again: this also clears data from this device';return}
+    await pushNow();await sb.auth.signOut();for(const k of [...SYNC,'ss.syncT','ss.dirty','ss.phist'])try{localStorage.removeItem(k)}catch(x){}location.reload()}});
+acctInit();
 if(!S.key)$('#keybox').classList.add('on');
 stamp();loadAll();
 }

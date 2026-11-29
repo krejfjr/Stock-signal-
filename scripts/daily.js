@@ -142,4 +142,7 @@ async function push(title,body,{tags='chart_with_upwards_trend',prio=3}={}){
     if(trades.length)lines.push('Practice account: '+trades.join(', '));
     if(lines.length){await push(lines.length===1?'Stock Signal':`Stock Signal: ${lines.length} updates`,lines.join('\n'),{tags:urgent?'warning':'chart_with_upwards_trend',prio:urgent?4:3});console.log(`Sent ${lines.length} alerts.`)}
     else if(process.env.ALERT_TEST)await push('Stock Signal','Alerts are working. You will hear from me when something changes.')}
+  // keep the free account database awake (Supabase pauses projects after a week without activity)
+  try{const cfg=fs.readFileSync(path.join(__dirname,'..','config.js'),'utf8'),u=(cfg.match(/supabaseUrl:\s*'([^']+)'/)||[])[1],k=(cfg.match(/supabaseKey:\s*'([^']+)'/)||[])[1];
+    if(u&&k){const r=await fetch(u.replace(/\/$/,'')+'/rest/v1/user_data?select=user_id&limit=1',{headers:{apikey:k,Authorization:'Bearer '+k}});console.log('Account database ping: '+r.status)}}catch(e){console.log('Account database ping failed: '+e.message)}
 })().catch(e=>{console.error(e.message||e);process.exit(1)});
