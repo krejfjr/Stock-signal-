@@ -1,4 +1,4 @@
-// Daily job: scores the S&P 500, runs the practice accounts, saves snapshots, price history and alerts.
+// Daily job: scores the S&P 500, S&P 400 and big foreign companies, runs the practice accounts, saves snapshots, price history and alerts.
 // Runs on GitHub Actions (see .github/workflows/daily.yml).
 // Secrets: FINNHUB_KEY (required), NTFY_TOPIC (optional, for phone alerts). Variable: ALERT_TICKERS (optional).
 'use strict';
@@ -29,18 +29,37 @@ async function api(p,params={}){
   return null}
 const series=a=>Array.isArray(a)?a.filter(x=>num(x.v)!==null&&x.period).map(x=>({t:+new Date(x.period),v:x.v})).sort((a,b)=>a.t-b.t).slice(-24):[];
 
-// S&P 500 members from Wikipedia, refreshed weekly; the original list is always included
-async function universe(){
-  const U=read('universe.json',null);
-  if(U&&NOW-U.t<WEEK&&U.list&&U.list.length>400)return U.list;
-  if(process.env.SKIP_WIKI)return U&&U.list||SS.UNI;
-  try{const html=await(await fetch('https://en.wikipedia.org/wiki/List_of_S%26P_500_companies',{headers:{'User-Agent':'stock-signal (github.com/krejfjr/Stock-signal-)'}})).text();
-    const tbl=html.slice(html.indexOf('id="constituents"'));const body=tbl.slice(0,tbl.indexOf('</table>'));const list=[];
+// Universe: S&P 500 + S&P 400 mid-caps from Wikipedia (refreshed weekly) + big foreign companies listed in the US.
+// The original built-in list is always included.
+const FOREIGN=[['TSM','Taiwan Semiconductor'],['ASML','ASML'],['NVO','Novo Nordisk'],['SAP','SAP'],['AZN','AstraZeneca'],['SHEL','Shell'],['TM','Toyota'],['NVS','Novartis'],
+  ['HSBC','HSBC'],['UL','Unilever'],['BHP','BHP'],['RIO','Rio Tinto'],['TTE','TotalEnergies'],['BP','BP'],['SONY','Sony'],['BABA','Alibaba'],['PDD','PDD Holdings'],['JD','JD.com'],
+  ['BIDU','Baidu'],['NTES','NetEase'],['TCOM','Trip.com'],['ARM','Arm Holdings'],['SHOP','Shopify'],['SPOT','Spotify'],['MELI','MercadoLibre'],['SE','Sea Limited'],['NU','Nu Holdings'],
+  ['CPNG','Coupang'],['INFY','Infosys'],['HDB','HDFC Bank'],['IBN','ICICI Bank'],['RY','Royal Bank of Canada'],['TD','Toronto-Dominion Bank'],['BMO','Bank of Montreal'],
+  ['BNS','Bank of Nova Scotia'],['CM','CIBC'],['ENB','Enbridge'],['CNQ','Canadian Natural Resources'],['SU','Suncor Energy'],['CP','Canadian Pacific Kansas City'],['CNI','Canadian National Railway'],
+  ['TRI','Thomson Reuters'],['BCS','Barclays'],['LYG','Lloyds Banking Group'],['UBS','UBS'],['DEO','Diageo'],['BUD','AB InBev'],['BTI','British American Tobacco'],['GSK','GSK'],
+  ['SNY','Sanofi'],['NGG','National Grid'],['RELX','RELX'],['ING','ING'],['SAN','Banco Santander'],['BBVA','BBVA'],['MUFG','Mitsubishi UFJ'],['SMFG','Sumitomo Mitsui'],['MFG','Mizuho'],
+  ['HMC','Honda'],['STLA','Stellantis'],['RACE','Ferrari'],['E','Eni'],['EQNR','Equinor'],['ERIC','Ericsson'],['NOK','Nokia'],['PHG','Philips'],['LOGI','Logitech'],['STM','STMicroelectronics'],
+  ['UMC','United Microelectronics'],['ASX','ASE Technology'],['VALE','Vale'],['PBR','Petrobras'],['ITUB','Itaú Unibanco'],['BBD','Banco Bradesco'],['ABEV','Ambev'],['AMX','América Móvil'],
+  ['FMX','FEMSA'],['CHKP','Check Point Software'],['CYBR','CyberArk'],['WIX','Wix.com'],['MNDY','monday.com'],['TEVA','Teva'],['GRAB','Grab'],['BNTX','BioNTech'],['MFC','Manulife'],['SLF','Sun Life']];
+async function wikiList(page,min){
+  const html=await(await fetch('https://en.wikipedia.org/wiki/'+page,{headers:{'User-Agent':'stock-signal (github.com/krejfjr/Stock-signal-)'}})).text();
+  let best=[];
+  for(const tbl of html.split('<table').slice(1)){const body=tbl.slice(0,tbl.indexOf('</table>')),list=[];
     for(const row of body.split('<tr')){const cells=row.split(/<td[^>]*>/).slice(1).map(c=>c.replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&#39;/g,"'").trim());
       if(cells.length>=2&&/^[A-Z][A-Z.\-]{0,6}$/.test(cells[0]))list.push([cells[0],cells[1]])}
-    if(list.length>400){write('universe.json',{t:NOW,list});console.log(`S&P 500 list: ${list.length} companies`);return list}}
-  catch(e){console.log('Could not refresh the S&P 500 list: '+e.message)}
-  return U&&U.list||SS.UNI}
+    if(list.length>best.length)best=list}
+  if(best.length<min)throw new Error(page+' gave only '+best.length+' rows');return best}
+async function universe(){
+  const U=read('universe.json',null);
+  if(U&&U.v===2&&NOW-U.t<WEEK&&U.list&&U.list.length>800)return U.list;
+  if(process.env.SKIP_WIKI)return U&&U.list||[...SS.UNI,...FOREIGN];
+  let large=null,mid=null;
+  try{large=await wikiList('List_of_S%26P_500_companies',400)}catch(e){console.log('Could not refresh the S&P 500 list: '+e.message)}
+  try{mid=await wikiList('List_of_S%26P_400_companies',300)}catch(e){console.log('Could not refresh the S&P 400 list: '+e.message)}
+  const old=U&&U.list||[];
+  const list=[...(large||old),...(mid||[]),...FOREIGN];
+  if(large&&mid){write('universe.json',{t:NOW,v:2,list});console.log(`Universe: ${large.length} S&P 500 + ${mid.length} S&P 400 + ${FOREIGN.length} foreign`)}
+  return list.length?list:[...SS.UNI,...FOREIGN]}
 
 async function push(title,body,{tags='chart_with_upwards_trend',prio=3}={}){
   if(!TOPIC)return;

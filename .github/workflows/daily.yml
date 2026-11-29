@@ -30,6 +30,7 @@ jobs:
       - name: Score the market, run the practice accounts and send alerts
         env:
           FINNHUB_KEY: ${{ secrets.FINNHUB_KEY }}
+          RATE: '40'  # leaves room in the 60-a-minute Finnhub limit for the Signal Pro checks
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           ALERT_TICKERS: ${{ vars.ALERT_TICKERS }}
           ALERT_TEST: ${{ inputs.test_alert && '1' || '' }}
