@@ -34,9 +34,9 @@ const series=a=>Array.isArray(a)?a.filter(x=>num(x.v)!==null&&x.period).map(x=>(
     const mt=await api('stock/metric',{symbol:sym,metric:'all'})||{};
     const d={name:old.name||name,ind:old.ind||null,q:{c:num(q.c),dp:num(q.dp)},m:SS.metr(mt.metric,null),
       hist:{pe:series(mt.series&&mt.series.quarterly&&(mt.series.quarterly.peTTM||mt.series.quarterly.pe)),margin:series(mt.series&&mt.series.quarterly&&mt.series.quarterly.netMargin)},
-      rec:old.rec||null,recT:old.recT||0,earn:old.earn||[],earnT:old.earnT||0,shares:old.shares||[],profT:old.profT||0,sh:old.sh||[]};
+      logo:old.logo||null,rec:old.rec||null,recT:old.recT||0,earn:old.earn||[],earnT:old.earnT||0,shares:old.shares||[],profT:old.profT||0,sh:old.sh||[]};
     if(!d.hist.pe.length&&old.hist)d.hist=old.hist;
-    if(NOW-d.profT>WEEK-36e5){const p=await api('stock/profile2',{symbol:sym});if(p&&p.name){d.name=p.name;d.ind=p.finnhubIndustry||d.ind;d.m.mcap=num(p.marketCapitalization);
+    if(NOW-d.profT>WEEK-36e5||!d.logo){const p=await api('stock/profile2',{symbol:sym});if(p&&p.name){d.name=p.name;if(p.logo)d.logo=p.logo;d.ind=p.finnhubIndustry||d.ind;d.m.mcap=num(p.marketCapitalization);
       if(num(p.shareOutstanding)>0){d.shares=d.shares.filter(x=>NOW-x.t<400*864e5);d.shares.push({t:NOW,v:p.shareOutstanding})}d.profT=NOW}}
     else if(old.m)d.m.mcap=old.m.mcap;
     if(NOW-d.recT>WEEK-36e5){const rc=await api('stock/recommendation',{symbol:sym});const r0=Array.isArray(rc)&&rc[0];if(r0){d.rec={sb:r0.strongBuy||0,b:r0.buy||0,h:r0.hold||0,s:r0.sell||0,ss:r0.strongSell||0,period:r0.period};d.recT=NOW}}
