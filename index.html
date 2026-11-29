@@ -186,7 +186,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 13.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 14.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="score.js"></script>
 <script>
@@ -425,7 +425,7 @@ const metr=SignalScore.metr;
 // ---------- daily data from the GitHub job ----------
 S.mk=null;S.srv=false;S.srvPaper=false;S.srvTrack=false;
 const convH=h=>h?{pe:(h.pe||[]).map(x=>({t:new Date(x.t),v:x.v})),margin:(h.margin||[]).map(x=>({t:new Date(x.t),v:x.v}))}:{};
-async function getJSON(f){for(const base of ['data/','https://raw.githubusercontent.com/krejfjr/Stock-signal-/main/data/']){try{const r=await fetch(base+f+'?v='+Math.floor(Date.now()/12e4),{cache:'no-store'});if(r.ok)return await r.json()}catch(e){}}return null}
+async function getJSON(f){for(const base of [/^https?:\/\/(127\.0\.0\.1|localhost)/.test(location.href)?'data/':'https://raw.githubusercontent.com/krejfjr/Stock-signal-/main/data/','data/']){try{const r=await fetch(base+f+'?v='+Math.floor(Date.now()/12e4),{cache:'no-store'});if(r.ok)return await r.json()}catch(e){}}return null}
 async function loadMarket(){if(!live())return false;const mk=await getJSON('market.json');if(!mk||!mk.stocks)return false;S.mk=mk;
   for(const s in mk.stocks){const x=mk.stocks[s],o=S.data[s];if(o&&o.loaded&&!o.lite&&!o.fromMk)continue;
     S.data[s]={...x,hist:convH(x.hist),q:o&&o.q&&o.q.c&&!o.fromMk?o.q:x.q,lite:true,fromMk:true,loaded:mk.t,peers:o&&o.peers,ern:o&&o.ern,news:o&&o.news}}
@@ -680,7 +680,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=13;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);if(m&&+m[1]>APPV)location.reload()}catch(e){}}
+const APPV=14;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);if(m&&+m[1]>APPV)location.reload()}catch(e){}}
 setInterval(checkVersion,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
 
 // ---------- events ----------
