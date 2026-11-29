@@ -186,8 +186,9 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 12.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 13.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
+<script src="score.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -206,7 +207,7 @@ peind:['P/E vs industry','This company’s P/E divided by the median P/E of its 
  peak:['Peak-earnings check','Compares today’s profit margin with the company’s usual margin. Chipmakers, carmakers and miners go through boom and bust cycles.','When margins are far above normal, profits may be near a peak and likely to fall, which makes the P/E look cheaper than it really is. This is the classic “value trap”.'],
  mom13:['3-month trend','How much the share price has moved over the last 13 weeks.',''],
  dd:['Below 52-week high','How far the price has fallen from its highest point in the past year.','A big drop can be a bargain, or a warning the market knows something. Combine with the other indicators.'],
- score:['Score out of 10','Combines up to 16 indicators in five groups: value, growth, quality, safety and trend. 6.5 or more is Buy, 3.5 or less is Sell, anything between is Hold.','Each group counts for a fixed share, so four similar valuation numbers can’t drown out everything else.'],
+ score:['Score out of 10','Up to 15 indicators in five groups: value 30%, growth 20%, quality 20%, safety 10% and trend 20%. Most compare the stock with about 100 big US companies and with its own industry, so a P/E of 25 is judged differently for software than for a bank. 6.5 or more is Buy, 3.5 or less is Sell.','Banks and insurers use price/book instead of cash-flow and debt measures. Scores with missing data are pulled towards 5, and scores are averaged over 3 days so one noisy day can’t flip the verdict.'],
  pe:['P/E (price-to-earnings)','Share price ÷ earnings per share. How many years of today’s profit you pay for each share.','Under 15 is cheap, 15–25 is about average, over 25 is expensive, unless profits are growing fast.'],
  eps:['EPS (earnings per share)','Net profit ÷ number of shares. The profit belonging to each share.','Its size means nothing on its own. What matters is whether it grows over time.'],
  epsg:['EPS growth','How fast earnings per share have grown each year, usually over the last five years.','Steady growth of 10% or more a year is a strong sign.'],
@@ -219,7 +220,7 @@ peind:['P/E vs industry','This company’s P/E divided by the median P/E of its 
  mcap:['Market cap (market capitalisation)','Share price × number of shares. What the stock market values the whole company at.',''],
  hi:['52-week high and low','The highest and lowest share price over the past year.',''],
  div:['Dividend yield','Yearly dividend ÷ share price. The cash paid to you each year as a % of the price.',''],
- mom:['6-month momentum','How much the share price has risen or fallen over the past 26 weeks.','Stocks that have been rising tend to keep rising for a while, and fallers keep falling. It’s a short-term signal only.'],
+ mom:['12-month trend','Price change over the last 12 months, leaving out the latest month.','The best-researched momentum signal: past winners tend to keep winning for a while. The latest month is left out because very short-term moves tend to reverse.'],
  an:['Analyst ratings','How many professional analysts covering the stock say buy, hold or sell.','Useful as a crowd view, but analysts are often too optimistic.'],
  dcf:['DCF (discounted cash flow)','Estimates what a share is worth today by adding up all its future cash flows, shrunk back to today’s money.','If the DCF value is well above the price, the stock may be undervalued, but only if your assumptions are right.'],
  fcf:['Free cash flow per share','Operating cash flow minus capital spending, divided by the number of shares. The starting point of the DCF.',''],
@@ -234,6 +235,11 @@ peind:['P/E vs industry','This company’s P/E divided by the median P/E of its 
  action:['Buy more, hold, trim or sell','Each holding gets an action from simple rules: Sell if the score is 3.5 or less; Trim if one stock is over 30% of your money or trades well above fair value; Take profit if you are up 50%+ and the score has weakened; Buy more if the score is 6.5+ and the price is below fair value; otherwise Hold.','Fair value comes from the DCF on each stock’s page. Buy below is 15% under it, sell above is 20% over it.'],
  track:['Track record','Every week the app saves its Top 10 buys and Top 10 sells with their prices, plus analysts’ 10 favourite stocks and the S&P 500. Later it checks how each group has done since.','If the score works, its buys should beat the S&P 500 and analysts’ picks, and its sells should do worst. Returns are equal-weighted price changes without dividends.'],
  paper:['Practice accounts','Two pretend accounts that each started with $1,000 on the same day. The Signal account buys the 5 highest-scoring stocks, sells any holding whose score falls to Sell (3.5 or below), and spends the cash on the next best Buy. The S&P 500 account puts everything into SPY and never trades.','Trades happen at most once a day, when the app is open and the market scan is fresh. No fees or currency charges are included; Trading 212 adds a 0.15% FX fee on US stocks.'],
+ pb:['Price / book (P/B)','Share price ÷ the company’s net assets per share. Used for banks and insurers instead of cash-flow measures.','Lower is cheaper; banks often trade around 1–2×.'],
+ eq:['Earnings quality','Free cash flow ÷ net profit. Checks that reported profit turns into real cash.','Around 1× or more is healthy; well below 1× can mean profits are flattered by accounting.'],
+ dil:['Share dilution','How fast the number of shares is growing each year. New shares shrink your slice of the company; buybacks grow it.','Appears once the daily run has collected 60 days of share counts.'],
+ cr:['Current ratio','Short-term assets ÷ short-term debts. Shows whether the company can pay its bills over the next year.','Above 1 is comfortable for most companies.'],
+ surp:['Earnings surprises','How many of the last four quarterly results beat analysts’ estimates.','Companies that keep beating estimates tend to keep rising for weeks afterwards (post-earnings drift).'],
  pscore:['Portfolio score','The average score of your holdings, weighted by how much money is in each.','']
 };
 const ib=k=>`<button class="i" data-g="${k}" aria-label="What is ${esc(G[k][0])}?">i</button>`;
@@ -271,7 +277,7 @@ async function loadFull(sym){
   if(!q||(!q.c&&!q.pc))throw new Error(sym+' wasn\u2019t found on Finnhub. Check the ticker.');
   const M=(mt&&mt.metric)||{},Q=(mt&&mt.series&&mt.series.quarterly)||{},r0=Array.isArray(rc)&&rc[0];
   const old=S.data[sym]||{};
-  S.data[sym]={peers:old.peers,news:old.news,earn:old.earn,name:(p&&p.name)||sym,q:{c:num(q.c),dp:num(q.dp)},
+  S.data[sym]={peers:old.peers,news:old.news,earn:old.earn,ern:old.ern,ind:(p&&p.finnhubIndustry)||old.ind||null,dil:old.dil,name:(p&&p.name)||sym,q:{c:num(q.c),dp:num(q.dp)},
     m:metr(M,p),
     hist:{pe:series(Q.peTTM||Q.pe),eps:series(Q.epsTTM||Q.eps),margin:series(Q.netMargin)},
     rec:r0?{sb:r0.strongBuy||0,b:r0.buy||0,h:r0.hold||0,s:r0.sell||0,ss:r0.strongSell||0,period:r0.period}:null,loaded:Date.now()};
@@ -291,59 +297,18 @@ async function loadNews(sym){
   const [n,cal,past]=await Promise.all([api('company-news',{symbol:sym,from:ymd(wk),to:ymd(now)}).catch(()=>[]),api('calendar/earnings',{symbol:sym,from:ymd(now),to:ymd(ahead)}).catch(()=>({})),api('stock/earnings',{symbol:sym,limit:4}).catch(()=>[])]);
   d.news=(Array.isArray(n)?n:[]).filter(x=>x.headline&&/^https:\/\//.test(x.url||'')).sort((a,b)=>b.datetime-a.datetime).slice(0,6);
   const up=((cal&&cal.earningsCalendar)||[]).filter(x=>x.date).sort((a,b)=>a.date<b.date?-1:1)[0]||null;
-  d.earn={next:up,past:(Array.isArray(past)?past:[]).slice(0,4),t:Date.now()};
+  d.ern={next:up,past:(Array.isArray(past)?past:[]).slice(0,4),t:Date.now()};if(d.ern.past.length)d.earn=d.ern.past.map(x=>({actual:num(x.actual),estimate:num(x.estimate),period:x.period}));
 }
-function dcfOf(sym){
-  if(!S.dcf[sym]){const d=S.data[sym],base=DEMO[sym]&&!live()?DEMO[sym].dcf:null;
-    const c=d&&d.q.c,pf=d&&d.m.pfcf;
-    S.dcf[sym]=base?{...base}:{f:(c&&pf)?+(c/pf).toFixed(2):null,g1:10,g2:5,r:10,tg:3,nc:0}}
-  return S.dcf[sym];
-}
-function intrinsic(d){
-  const {f:fc,g1,g2,r,tg,nc}=d;if(!(fc>0)||r<=tg)return null;
-  let x=fc,pv=0;for(let t=1;t<=10;t++){x*=1+(t<=5?g1:g2)/100;pv+=x/(1+r/100)**t}
-  const tv=x*(1+tg/100)/((r-tg)/100);return{v:pv+tv/(1+r/100)**10+(nc||0),pv,ptv:tv/(1+r/100)**10};
-}
-// 9 indicators in 4 groups; each scores -2..+2, groups are averaged, then weighted
-const CATS=[['Value',0.30],['Growth',0.20],['Quality',0.20],['Safety',0.10],['Trend',0.20]];
-const band=(v,cuts,pts)=>{for(let i=0;i<cuts.length;i++)if(v<cuts[i])return pts[i];return pts[pts.length-1]};
-function score(sym){
-  const d=S.data[sym];if(!d||!d.q||!d.q.c)return null;const m=d.m,c=d.q.c,it=[];
-  const add=(cat,k,l,v,p,w)=>it.push({cat,k,l,v,p,w});
-  const fast=m.revG!=null&&m.revG>=30;
-  if(m.pe!==null)add('Value','pe','P/E',f(m.pe),m.pe<=0?(fast?-1:-2):band(m.pe,[15,25,40],[2,1,-1,-2]),m.pe<=0?'Loss-making':m.pe<15?'Cheap on earnings':m.pe<25?'About market average':m.pe<40?'Expensive':'Very expensive');
-  else if(m.eps!==null&&m.eps<0)add('Value','pe','P/E','n/a',fast?-1:-2,fast?'Losing money, but growing fast':'Company is losing money');
-  if(!(m.pe>0)&&m.ps>0&&m.revG>0){const r=m.ps/Math.min(m.revG,100);add('Value','psg','Price/sales vs growth',f(r,2),band(r,[0.25,0.5,1,2],[2,1,0,-1,-2]),r<0.5?'Sales growth justifies the price':r<1?'Fair for its growth':'Price runs ahead of sales growth')}
-  const rel=(r,a,b)=>[band(r,[0.7,0.9,1.1,1.4],[2,1,0,-1,-2]),r<0.9?a:r>1.1?b:'In line'];
-  if(m.pe>0&&d.peers&&d.peers.pe>0){const r=m.pe/d.peers.pe,[p,w]=rel(r,'Cheaper than competitors','Pricier than competitors');add('Value','peind','P/E vs industry',f(r,2)+'×',p,w)}
-  const hm=d.hist&&d.hist.pe&&d.hist.pe.length>=8?med(d.hist.pe.map(x=>x.v>0?x.v:null)):null;
-  if(m.pe>0&&hm>0){const r=m.pe/hm,[p,w]=rel(r,'Cheap by its own history','Expensive by its own history');add('Value','pehist','P/E vs own history',f(r,2)+'×',p,w)}
-  const peg=(m.pe>0&&m.epsG>0)?m.pe/Math.min(m.epsG,50):null;
-  if(peg!==null)add('Value','peg','PEG',f(peg,2),band(peg,[1,2,3],[2,1,-1,-2]),peg<1?'Growth more than justifies the P/E':peg<2?'Fair for its growth':'Price runs ahead of growth');
-  if(m.pfcf!==null)add('Value','pfcf','Price / FCF',f(m.pfcf),m.pfcf<=0?-2:band(m.pfcf,[15,25,40],[2,1,-1,-2]),m.pfcf<=0?'Burning cash':m.pfcf<15?'Cheap on cash flow':m.pfcf<25?'Reasonable':'Expensive on cash flow');
-  const iv=intrinsic(dcfOf(sym));
-  if(iv&&c){const u=iv.v/c-1;add('Value','dcf','DCF value',(u>=0?'+':'')+f(u*100,0)+'%',band(u,[-0.25,0,0.25],[-2,-1,1,2]),u>0?'Below your DCF value':'Above your DCF value')}
-  if(m.revG!=null)add('Growth','revg','Revenue growth',(m.revG>=0?'+':'')+f(m.revG,0)+'%',band(m.revG,[-10,0,10,30],[-2,-1,0,1,2]),m.revG>=30?'Growing very fast':m.revG>=10?'Growing well':m.revG>=0?'Slow growth':'Sales shrinking');
-  if(m.epsG!=null)add('Growth','epsg','EPS growth',(m.epsG>=0?'+':'')+f(m.epsG,0)+'%',band(m.epsG,[-10,0,8,20],[-2,-1,0,1,2]),m.epsG>=20?'Profits growing fast':m.epsG>=8?'Profits growing':m.epsG>=0?'Profits flat':'Profits falling');
-  const mh=d.hist&&d.hist.margin&&d.hist.margin.length>=8?med(d.hist.margin.map(x=>x.v)):null;
-  if(m.margin>0&&mh>0){const r=m.margin/mh;add('Quality','peak','Peak-earnings check',f(r,1)+'× usual margin',r>1.6?-2:r>1.25?-1:0,r>1.6?'Margins far above normal: earnings may be at a cyclical peak':r>1.25?'Margins above normal':'Margins normal for this company')}
-  else if(m.epsG>150&&m.margin>40)add('Quality','peak','Peak-earnings check','EPS +'+f(m.epsG,0)+'%',-2,'Profits jumped very fast: may be a cyclical peak');
-  if(m.roe!==null)add('Quality','roe','ROE',f(m.roe)+'%',band(m.roe,[0,5,15,25],[-2,-1,0,1,2]),m.roe>=25?'Excellent returns':m.roe>=15?'Good returns':m.roe>=5?'Average returns':'Weak returns');
-  if(m.margin!==null)add('Quality','margin','Net margin',f(m.margin)+'%',band(m.margin,[0,10,25],[-2,0,1,2]),m.margin>=25?'Highly profitable':m.margin>=10?'Solidly profitable':m.margin>=0?'Thin margins':'Unprofitable');
-  if(m.de!==null)add('Safety','de','Debt / equity',f(m.de,2),band(m.de,[0.3,1,2,3],[2,1,0,-1,-2]),m.de<1?'Comfortable debt':m.de<2?'Moderate debt':'Heavily indebted');
-  if(d.rec){const r=d.rec,t=r.sb+r.b+r.h+r.s+r.ss;if(t){const s=(2*r.sb+r.b-r.s-2*r.ss)/t;add('Trend','an','Analysts',(r.sb+r.b)+' of '+t+' buy',band(s,[-0.8,-0.3,0.3,0.8],[-2,-1,0,1,2]),s>0.3?'Analysts lean positive':s<-0.3?'Analysts lean negative':'Analysts mixed')}}
-  if(m.mom!==null)add('Trend','mom','6-month momentum',(m.mom>=0?'+':'')+f(m.mom,0)+'%',band(m.mom,[-20,-5,5,20],[-2,-1,0,1,2]),m.mom>5?'Rising trend':m.mom<-5?'Falling trend':'Flat');
-  if(m.mom13!=null)add('Trend','mom13','3-month trend',(m.mom13>=0?'+':'')+f(m.mom13,0)+'%',band(m.mom13,[-15,-5,5,15],[-2,-1,0,1,2]),m.mom13>5?'Rising recently':m.mom13<-5?'Falling recently':'Flat recently');
-  if(c&&m.hi>0){const dd=(c/m.hi-1)*100;add('Trend','dd','Below 52-week high',f(dd,0)+'%',band(dd,[-40,-20,-8],[-2,-1,0,1]),dd<-40?'Down sharply from its high':dd<-20?'Well off its high':dd<-8?'Slightly off its high':'Near its high')}
-  if(it.some(x=>x.k==='peak'&&x.p<=-2))for(const x of it)if(x.cat==='Growth'&&x.p>0){x.p=0;x.w+=' (boom growth, may not last)'}
-  if(!it.length)return{it,s:null,v:null,n:0};
-  let tw=0,acc=0;
-  for(const [cat,w] of CATS){const xs=it.filter(x=>x.cat===cat);if(!xs.length)continue;const avg=xs.reduce((a,b)=>a+b.p,0)/xs.length;acc+=w*(avg+2)/4*10;tw+=w}
-  const s=acc/tw;
-  const g=cat=>{const xs=it.filter(x=>x.cat===cat);return xs.length?xs.reduce((a,b)=>a+b.p,0)/xs.length:null},gv=g('Value'),gt=g('Trend');
-  const warn=gv!==null&&gt!==null&&gv>=0.8&&gt<=-0.8?'Cheap but falling. The numbers say good value, but the price trend says the market expects worse ahead. Often seen at cyclical peaks; many investors wait for the trend to turn.':gv!==null&&gt!==null&&gv<=-0.8&&gt>=0.8?'Expensive but rising. Investors are paying up for future growth; strong momentum can continue, but there is little safety margin.':'';
-  return{it,s,n:it.length,warn,v:s>=6.5?'Buy':s<=3.5?'Sell':'Hold'};
-}
+const SE=SignalScore;
+function userDCF(sym){const u=S.dcf[sym];return u&&u.auto===false?u:null}
+function dcfOf(sym){const u=userDCF(sym);if(u)return u;const d=S.data[sym];if(DEMO[sym]&&!live())return{...DEMO[sym].dcf,auto:true};return SE.autoDCF(d||{})}
+const intrinsic=SE.intrinsic,CATS=SE.CATS;
+let CTX=null,ctxT=0;
+function ctx(){if(CTX&&Date.now()-ctxT<4000)return CTX;const st={};for(const s in S.data){if(S.data[s]&&S.data[s].m&&(SE.NAMES[s]||!live()))st[s]=S.data[s]}CTX=SE.buildCtx(st);ctxT=Date.now();return CTX}
+function score(sym){const d=S.data[sym];if(!d||!d.q||!d.q.c)return null;const sc=SE.scoreOne(sym,d,ctx(),userDCF(sym));if(!sc||sc.s==null)return sc;
+  const mk=S.mk&&S.mk.stocks[sym],today=new Date().toISOString().slice(0,10);
+  if(mk&&mk.sh&&mk.sh.length){const sm=SE.smooth(mk.sh.filter(x=>x.d!==today),sc.s);return{...sc,today:sc.s,s:sm,v:SE.verdict(sm),smoothed:true}}
+  return sc}
 function renderDetail(){
   const sym=S.sel,d=sym&&S.data[sym],el=$('#detail');
   if(!d){el.innerHTML='<p class="muted">Pick a stock from the watchlist.</p>';return}
@@ -368,18 +333,18 @@ function renderDetail(){
   <section class="blk"><h3>DCF calculator ${ib('dcf')}</h3><div class="calc">
     <div class="sl"><label for="d-f"><span>Free cash flow per share ($) ${ib('fcf')}</span></label><input type="number" id="d-f" data-k="f" step="0.01" inputmode="decimal" value="${dc.f??''}">
       ${sl('g1',-10,50,1)}${sl('g2',-5,30,1)}${sl('r',5,20,0.5)}${sl('tg',0,5,0.5)}
-      <label for="d-nc"><span>Net cash per share ($) ${ib('nc')}</span></label><input type="number" id="d-nc" data-k="nc" step="0.01" inputmode="decimal" value="${dc.nc??0}"></div>
+      <label for="d-nc"><span>Net cash per share ($) ${ib('nc')}</span></label><input type="number" id="d-nc" data-k="nc" step="0.01" inputmode="decimal" value="${dc.nc??0}"><div class="row" style="margin-top:14px;justify-content:space-between"><span class="muted" id="dcfMode"></span><button type="button" id="dcfReset" class="x" style="width:auto;padding:0 12px;border-radius:8px">Reset to automatic</button></div></div>
     <div class="out"><div class="muted">Value per share</div><div class="big" id="iv">—</div><div id="ivu" class="muted"></div><div id="bars" style="margin-top:14px"></div><p class="note" id="ivn"></p></div>
   </div></section>
   <section class="blk"><h3>How the score was worked out</h3><table class="stack"><thead><tr><th>Indicator</th><th>Value</th><th>Reading</th><th>Points</th></tr></thead><tbody id="sct"></tbody></table>
-  <details><summary>The scoring rules</summary><p class="muted">Each indicator gets −2 to +2 points. Points are averaged within five groups, weighted Value 30%, Growth 20%, Quality 20%, Safety 10% and Trend 20%, then scaled to 0–10. Missing data is left out and the other groups are reweighted rather than guessed.</p></details></section>${recH}`;
+  <details><summary>The scoring rules</summary><p class="muted">Each indicator gets −2 to +2 points; most come from how the stock ranks against about 100 big US companies and its own industry. Points are averaged within five groups, weighted Value 30%, Growth 20%, Quality 20%, Safety 10% and Trend 20%, then scaled to 0–10. Missing indicators are left out and the score is pulled towards 5 when fewer than 70% are available. The DCF uses automatic settings from each company’s growth and risk unless you change them.</p></details></section>${recH}`;
   updateLive();drawChart();renderExtras();
 }
 function updateLive(){
   const sym=S.sel,d=S.data[sym];if(!d||!$('#hp'))return;
   $('#hp').textContent=d.q.c?'$'+f(d.q.c,2):'—';
   const hc=$('#hc');hc.textContent=d.q.dp!=null?(d.q.dp>=0?'+':'')+f(d.q.dp,2)+'% today':'';hc.className=d.q.dp>=0?'up':'dn';
-  const dc=dcfOf(sym),iv=intrinsic(dc),c=d.q.c;
+  const dc=dcfOf(sym),iv=intrinsic(dc),c=d.q.c;{const dm=$('#dcfMode'),rb=$('#dcfReset');if(dm)dm.textContent=dc.auto===false?'Using your settings':'Automatic settings from the company’s growth and risk';if(rb)rb.hidden=dc.auto!==false}
   if(iv){$('#iv').textContent='$'+f(iv.v,2);const u=c?iv.v/c-1:null;$('#ivu').textContent=u!=null?(u>=0?f(u*100,0)+'% above the current price':f(-u*100,0)+'% below the current price'):'';
     const mx=Math.max(iv.v,c||0)||1;$('#bars').innerHTML=`<div class="bar"><span>Price</span><i class="r" style="width:${(c||0)/mx*100}%"></i><em>$${f(c,0)}</em></div><div class="bar"><span>DCF value</span><i style="width:${iv.v/mx*100}%"></i><em>$${f(iv.v,0)}</em></div>`;
     $('#ivn').textContent='Terminal value is '+f(iv.ptv/(iv.pv+iv.ptv)*100,0)+'% of the total, so small changes to growth and the discount rate move the answer a lot.'}
@@ -388,7 +353,7 @@ function updateLive(){
   $('#sc').innerHTML=sc&&sc.s!=null?esc(f(sc.s,1))+'<small> / 10</small>':'—';
   $('#mk').style.left=(sc&&sc.s!=null?sc.s*10:50)+'%';
   const hv=$('#hv');hv.textContent=v||'Not enough data';hv.className='badge b-'+(v||'n');
-  $('#scn').textContent=sc&&sc.n?(sc.warn?'\u26a0\ufe0f '+sc.warn+' ':'')+'Based on '+sc.n+' indicators'+(sc.n<7?'. Several are missing, so treat it with extra caution.':'.'):'';
+  $('#scn').textContent=sc&&sc.n?(sc.warn?'\u26a0\ufe0f '+sc.warn+' ':'')+'Based on '+sc.n+' of '+sc.N+' indicators'+(sc.cov<1?', so the score is pulled towards 5':'')+'.'+(sc.smoothed?' Averaged over the last 3 days (today alone: '+f(sc.today,1)+').':''):'';
   let last='';
   $('#sct').innerHTML=sc?CATS.map(([cat])=>{const xs=sc.it.filter(x=>x.cat===cat);if(!xs.length)return'';return `<tr><td class="cat" colspan="4">${cat}</td></tr>`+xs.map(x=>`<tr><td>${esc(x.l)} ${ib(x.k)}</td><td class="n">${esc(x.v)}</td><td>${esc(x.w)}</td><td class="n ${x.p>0?'up':x.p<0?'dn':''}">${x.p>0?'+':''}${x.p}</td></tr>`).join('')}).join(''):'';
 }
@@ -403,9 +368,9 @@ function renderExtras(){
     pe.innerHTML=`<p style="margin:0 0 8px">${r?(r<0.9?'Cheaper':r>1.1?'More expensive':'Priced in line')+' than its competitors on P/E: '+esc(f(m.pe))+' vs a median of '+esc(f(P.pe))+'.':'Not enough data to compare P/E.'}</p>
     <div class="scroll"><table><thead><tr><th>Ticker</th><th style="text-align:right">P/E</th><th style="text-align:right">P/FCF</th><th style="text-align:right">Margin</th><th style="text-align:right">ROE</th></tr></thead><tbody>
     ${row('me',S.sel,f(m.pe),f(m.pfcf),pc(m.margin),pc(m.roe))}${P.rows.map(x=>row('',x.s,f(x.pe),f(x.pfcf),pc(x.margin),pc(x.roe),!S.list.includes(x.s))).join('')}${row('medr','Median',f(P.pe),f(P.pfcf),pc(P.margin),pc(P.roe))}</tbody></table></div><p class="note">Tap a ticker with + to add it to your watchlist.</p>`}
-  if(!d.earn)ea.innerHTML=wait;else{const n=d.earn.next,days=n?Math.ceil((new Date(n.date)-new Date(ymd(new Date())))/864e5):null;
+  if(!d.ern)ea.innerHTML=wait;else{const n=d.ern.next,days=n?Math.ceil((new Date(n.date)-new Date(ymd(new Date())))/864e5):null;
     ea.innerHTML=(n?`<div class="next"><span class="muted">Next report</span><span class="big">${esc(new Date(n.date).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}))}</span><span>${days===0?'today':'in '+days+' day'+(days===1?'':'s')}${n.hour==='bmo'?', before the market opens':n.hour==='amc'?', after the market closes':''}${n.epsEstimate!=null?' · EPS estimate $'+esc(f(n.epsEstimate,2)):''}</span></div>`:'<p class="muted">No report date announced in the next five months.</p>')
-    +(d.earn.past.length?`<div class="chips">${d.earn.past.map(x=>{const b=num(x.actual)!==null&&num(x.estimate)!==null?x.actual>=x.estimate:null;return `<div class="chip ${b===true?'beat':b===false?'miss':''}"><span class="muted">${esc(x.period||'')}</span><b class="${b?'up':b===false?'dn':''}">${b===true?'Beat':b===false?'Missed':'—'}</b>$${esc(f(x.actual,2))} vs $${esc(f(x.estimate,2))}</div>`}).join('')}</div><p class="note">Actual EPS vs analysts’ estimate for the last four quarters.</p>`:'')}
+    +(d.ern.past.length?`<div class="chips">${d.ern.past.map(x=>{const b=num(x.actual)!==null&&num(x.estimate)!==null?x.actual>=x.estimate:null;return `<div class="chip ${b===true?'beat':b===false?'miss':''}"><span class="muted">${esc(x.period||'')}</span><b class="${b?'up':b===false?'dn':''}">${b===true?'Beat':b===false?'Missed':'—'}</b>$${esc(f(x.actual,2))} vs $${esc(f(x.estimate,2))}</div>`}).join('')}</div><p class="note">Actual EPS vs analysts’ estimate for the last four quarters.</p>`:'')}
   if(!d.news)nw.innerHTML=wait;else nw.innerHTML=d.news.length?`<ul class="news">${d.news.map(x=>`<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.headline)}</a><div class="muted">${esc(x.source||'')} · ${esc(ago(x.datetime))}</div></li>`).join('')}</ul>`:'<p class="muted">No news in the last week.</p>';
 }
 let ro;
@@ -447,21 +412,30 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTip()});
 addEventListener('resize',hideTip);
 
 // ---------- market universe: ~100 of the largest US-listed companies ----------
-const UNI=[['AAPL','Apple'],['MSFT','Microsoft'],['NVDA','NVIDIA'],['AMZN','Amazon'],['GOOGL','Alphabet'],['META','Meta Platforms'],['TSLA','Tesla'],['AVGO','Broadcom'],['JPM','JPMorgan Chase'],['V','Visa'],['MA','Mastercard'],['UNH','UnitedHealth'],['XOM','Exxon Mobil'],['LLY','Eli Lilly'],['JNJ','Johnson & Johnson'],['WMT','Walmart'],['PG','Procter & Gamble'],['HD','Home Depot'],['COST','Costco'],['ORCL','Oracle'],['CVX','Chevron'],['MRK','Merck'],['ABBV','AbbVie'],['KO','Coca-Cola'],['PEP','PepsiCo'],['BAC','Bank of America'],['ADBE','Adobe'],['CRM','Salesforce'],['NFLX','Netflix'],['AMD','AMD'],['TMO','Thermo Fisher'],['MCD','McDonald’s'],['CSCO','Cisco'],['ABT','Abbott'],['ACN','Accenture'],['LIN','Linde'],['DHR','Danaher'],['WFC','Wells Fargo'],['DIS','Disney'],['TXN','Texas Instruments'],['INTU','Intuit'],['QCOM','Qualcomm'],['IBM','IBM'],['AMGN','Amgen'],['CAT','Caterpillar'],['PM','Philip Morris'],['VZ','Verizon'],['GE','GE Aerospace'],['NOW','ServiceNow'],['ISRG','Intuitive Surgical'],['SPGI','S&P Global'],['GS','Goldman Sachs'],['MS','Morgan Stanley'],['RTX','RTX'],['UNP','Union Pacific'],['HON','Honeywell'],['NEE','NextEra Energy'],['PFE','Pfizer'],['T','AT&T'],['LOW','Lowe’s'],['BKNG','Booking Holdings'],['AMAT','Applied Materials'],['BLK','BlackRock'],['SYK','Stryker'],['MDT','Medtronic'],['DE','Deere'],['ADP','ADP'],['SBUX','Starbucks'],['GILD','Gilead'],['LMT','Lockheed Martin'],['TJX','TJX'],['CB','Chubb'],['C','Citigroup'],['VRTX','Vertex'],['ADI','Analog Devices'],['REGN','Regeneron'],['MU','Micron'],['LRCX','Lam Research'],['PANW','Palo Alto Networks'],['BMY','Bristol-Myers Squibb'],['SCHW','Charles Schwab'],['KLAC','KLA'],['MDLZ','Mondelez'],['CI','Cigna'],['SO','Southern Company'],['MO','Altria'],['DUK','Duke Energy'],['SNPS','Synopsys'],['CDNS','Cadence'],['BA','Boeing'],['UPS','UPS'],['NKE','Nike'],['INTC','Intel'],['PYPL','PayPal'],['UBER','Uber'],['ABNB','Airbnb'],['PLTR','Palantir'],['COIN','Coinbase'],['ANET','Arista Networks'],['CRWD','CrowdStrike'],['MRVL','Marvell'],['SHOP','Shopify'],['SPCX','SpaceX'],['ANT','Anthropic']];
-const NAMES=Object.fromEntries(UNI);
+const UNI=SignalScore.UNI,NAMES=SignalScore.NAMES;
 
 let KEYS=[];
-const S={key:store.get('ss.key',''),list:store.get('ss.list',['MU','NVDA','AAPL','SPCX','ANT']),port:store.get('ss.port',[]),sel:null,data:{},dcf:store.get('ss.dcf',{}),err:'',chart:'pe',view:'home',scan:store.get('ss.scan',{}),edit:null,prefill:''};
+const S={key:store.get('ss.key',''),list:store.get('ss.list',['MU','NVDA','AAPL','SPCX','ANT']),port:store.get('ss.port',[]),sel:null,data:{},dcf:store.get('ss.dcf2',{}),err:'',chart:'pe',view:'home',scan:store.get('ss.scan',{}),edit:null,prefill:''};
 try{const qk=new URLSearchParams(location.search).get('key');if(qk){S.key=qk.replace(/[^A-Za-z0-9]/g,'');store.set('ss.key',S.key);history.replaceState(null,'',location.pathname+location.hash)}}catch(e){}
 const live=()=>!!S.key;
 const active=()=>[...new Set([...S.list,...S.port.map(h=>h.s)])];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-function metr(M,p){return{pe:num(M.peTTM??M.peBasicExclExtraTTM??M.peExclExtraTTM),eps:num(M.epsTTM??M.epsBasicExclExtraItemsTTM??M.epsExclExtraItemsTTM),
-  epsG:num(M.epsGrowth5Y??M.epsGrowthTTMYoy),pfcf:num(M.pfcfShareTTM),margin:num(M.netProfitMarginTTM),roe:num(M.roeTTM),de:num(M['totalDebt/totalEquityQuarterly']),
-  hi:num(M['52WeekHigh']),lo:num(M['52WeekLow']),mcap:num(p&&p.marketCapitalization)??num(M.marketCapitalization),ps:num(M.psTTM),div:num(M.dividendYieldIndicatedAnnual),
-  mom:num(M['26WeekPriceReturnDaily']),mom13:num(M['13WeekPriceReturnDaily']),revG:num(M.revenueGrowthTTMYoy??M.revenueGrowthQuarterlyYoy)}}
+const metr=SignalScore.metr;
 
-// ---------- market scan cache ----------
+// ---------- daily data from the GitHub job ----------
+S.mk=null;S.srv=false;S.srvPaper=false;S.srvTrack=false;
+const convH=h=>h?{pe:(h.pe||[]).map(x=>({t:new Date(x.t),v:x.v})),margin:(h.margin||[]).map(x=>({t:new Date(x.t),v:x.v}))}:{};
+async function getJSON(f){for(const base of ['data/','https://raw.githubusercontent.com/krejfjr/Stock-signal-/main/data/']){try{const r=await fetch(base+f+'?v='+Math.floor(Date.now()/12e4),{cache:'no-store'});if(r.ok)return await r.json()}catch(e){}}return null}
+async function loadMarket(){if(!live())return false;const mk=await getJSON('market.json');if(!mk||!mk.stocks)return false;S.mk=mk;
+  for(const s in mk.stocks){const x=mk.stocks[s],o=S.data[s];if(o&&o.loaded&&!o.lite&&!o.fromMk)continue;
+    S.data[s]={...x,hist:convH(x.hist),q:o&&o.q&&o.q.c&&!o.fromMk?o.q:x.q,lite:true,fromMk:true,loaded:mk.t,peers:o&&o.peers,ern:o&&o.ern,news:o&&o.news}}
+  if(mk.spy&&mk.spy.c&&!S.spy)S.spy=mk.spy.c;
+  const [pp,tt]=await Promise.all([getJSON('paper.json'),getJSON('track.json')]);
+  if(pp&&pp.pos){S.paper=pp;S.srvPaper=true}if(Array.isArray(tt)){S.track=tt;S.srvTrack=true}
+  S.srv=true;CTX=null;return true}
+const runTime=()=>S.mk?new Date(S.mk.t).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+
+// ---------- market scan cache (fallback when the daily job isn't set up) ----------
 const revH=h=>h?{pe:(h.pe||[]).map(x=>({t:new Date(x.t),v:x.v})),margin:(h.margin||[]).map(x=>({t:new Date(x.t),v:x.v}))}:{};
 function hydrate(){if(!live())return;for(const s in S.scan){if(!S.data[s]){const c=S.scan[s];S.data[s]={name:c.name,q:{...c.q},m:c.m,hist:revH(c.hist),rec:c.rec||null,recT:c.recT||0,lite:true,loaded:c.t}}}}
 function saveScan(sym){const d=S.data[sym];if(!d||!d.q||!d.q.c)return;S.scan[sym]={t:Date.now(),name:d.name,q:d.q,m:d.m,rec:d.rec||null,recT:d.recT||(d.rec?Date.now():0),hist:{pe:((d.hist&&d.hist.pe)||[]).map(x=>({t:+x.t,v:x.v})),margin:((d.hist&&d.hist.margin)||[]).map(x=>({t:+x.t,v:x.v}))}}}
@@ -480,7 +454,7 @@ async function loadLite(sym){
 }
 let scanning=false;
 const fresh=s=>S.scan[s]&&Date.now()-S.scan[s].t<6*36e5;
-async function scan(){if(!live()||scanning)return;scanning=true;let n=0;
+async function scan(){if(!live()||scanning||(S.mk&&Date.now()-S.mk.t<3*864e5))return;scanning=true;let n=0;
   for(const [sym] of UNI){if(!live())break;if(fresh(sym))continue;while(document.hidden)await sleep(4000);
     try{await loadLite(sym)}catch(e){if(/rejected the key|reach Finnhub/.test(e.message))break}
     if(++n%5===0&&S.view==='home')renderHome()}
@@ -501,7 +475,7 @@ function rankRow(s,i,best){const d=S.data[s],sc=score(s);return `<li class="rw" 
 
 // ---------- home ----------
 function ranked(){const syms=[...new Set([...UNI.map(u=>u[0]),...S.list,...S.port.map(h=>h.s)])];
-  const rows=syms.map(s=>({s,sc:S.data[s]&&S.data[s].q&&S.data[s].q.c?score(s):null})).filter(r=>r.sc&&r.sc.s!=null&&r.sc.n>=4);
+  const rows=syms.map(s=>({s,sc:S.data[s]&&S.data[s].q&&S.data[s].q.c?score(s):null})).filter(r=>r.sc&&r.sc.s!=null&&r.sc.n>=r.sc.N*0.5);
   return{buys:rows.filter(r=>r.sc.v==='Buy').sort((a,b)=>b.sc.s-a.sc.s).slice(0,10),sells:rows.filter(r=>r.sc.v==='Sell').sort((a,b)=>a.sc.s-b.sc.s).slice(0,10),n:rows.length}}
 function portCard(ps){
   if(!S.port.length)return `<div class="card"><div class="head"><div><h3>Mirror your real investments</h3><p class="muted" style="margin:0">Add what you own to see its value, your profit or loss, and when to buy, hold or sell.</p></div><a href="#port"><button class="pri" tabindex="-1">Add holdings</button></a></div></div>`;
@@ -515,7 +489,7 @@ function renderHome(){
     <div class="card"><div class="head"><h3>Top buys ${ib('rank')}</h3><span class="pill">Highest scores</span></div>${r.buys.length?`<ul class="rows">${r.buys.map((x,i)=>rankRow(x.s,i,true)).join('')}</ul>`:empty(false)}</div>
     <div class="card"><div class="head"><h3>Top sells</h3><span class="pill">Lowest scores</span></div>${r.sells.length?`<ul class="rows">${r.sells.map((x,i)=>rankRow(x.s,i,false)).join('')}</ul>`:empty(true)}</div>
   </div>
-  <div class="muted">${live()?(done<tot?`Scanning the market: ${done} of ${tot} large US companies scored. Rankings fill in as it goes.<div class="prog"><i style="width:${done/tot*100}%"></i></div>`:`Ranking ${r.n} large US companies, rescored every 6 hours. Tap any stock for its full analysis.`):'Sample mode ranks only the 5 sample stocks. Tap ⚙ and add your Finnhub key to rank about 100 of the largest US companies.'}</div></div>`;
+  <div class="muted">${live()&&S.mk?`Ranked by the daily run (${esc(runTime())}) and updated with live prices. Scores are averaged over the last 3 days. Tap any stock for its full analysis.`:live()?(done<tot?`Scanning the market: ${done} of ${tot} large US companies scored. Rankings fill in as it goes.<div class="prog"><i style="width:${done/tot*100}%"></i></div>`:`Ranking ${r.n} large US companies, rescored every 6 hours. Tap any stock for its full analysis.`):'Sample mode ranks only the 5 sample stocks. Tap ⚙ and add your Finnhub key to rank about 100 of the largest US companies.'}</div></div>`;
 }
 
 // ---------- watchlist ----------
@@ -575,13 +549,13 @@ function renderPort(){
 S.track=store.get('ss.track',[]);S.spy=null;
 const anS=d=>{const r=d&&d.rec,t=r?r.sb+r.b+r.h+r.s+r.ss:0;return t>=5?(2*r.sb+r.b-r.s-2*r.ss)/t:null};
 async function getSpy(){if(!live())return null;try{const q=await api('quote',{symbol:'SPY'});if(num(q.c))S.spy=num(q.c)}catch(e){}return S.spy}
-async function takeSnap(){if(!live())return false;const r=ranked();if(r.n<60||!r.buys.length)return false;
+async function takeSnap(){if(!live()||S.srvTrack)return false;const r=ranked();if(r.n<60||!r.buys.length)return false;
   const px=s=>({s,c:S.data[s].q.c});
   const an=UNI.map(u=>u[0]).filter(s=>S.data[s]&&S.data[s].q.c&&anS(S.data[s])!==null).sort((a,b)=>anS(S.data[b])-anS(S.data[a])).slice(0,10);
   const spy=await getSpy();
   S.track.push({t:Date.now(),buys:r.buys.map(x=>px(x.s)),sells:r.sells.map(x=>px(x.s)),an:an.map(px),all:UNI.map(u=>u[0]).filter(s=>S.data[s]&&S.data[s].q.c).map(px),spy});
   store.set('ss.track',S.track);return true}
-function autoSnap(){const l=S.track[S.track.length-1];if(!l||Date.now()-l.t>=7*864e5)takeSnap().then(ok=>{if(ok&&S.view==='track')renderTrack()})}
+function autoSnap(){if(S.srvTrack)return;const l=S.track[S.track.length-1];if(!l||Date.now()-l.t>=7*864e5)takeSnap().then(ok=>{if(ok&&S.view==='track')renderTrack()})}
 function perf(sn){const r=a=>{const xs=(a||[]).map(x=>{const d=S.data[x.s];return d&&d.q&&d.q.c&&x.c?(d.q.c/x.c-1)*100:null}).filter(v=>v!==null);return xs.length?xs.reduce((p,c)=>p+c,0)/xs.length:null};
   return{b:r(sn.buys),s:r(sn.sells),a:r(sn.an),all:r(sn.all),spy:sn.spy&&S.spy?(S.spy/sn.spy-1)*100:null}}
 function renderTrack(){renderTrack0();drawPaper()}
@@ -590,8 +564,10 @@ function renderTrack0(){
   const intro=`<div class="card"><h2>Does the score work?</h2><p class="muted" style="margin:8px 0 0">Every week the app saves its Top 10 buys and sells, analysts’ 10 favourite stocks and the S&P 500, then tracks how each has done since. If the score is any good, its buys should finish top and its sells bottom. ${ib('track')}</p></div>`;
   if(!live()){el.innerHTML=`<div class="stack-g">${intro}<div class="card empty">Tracking needs live data. Tap ⚙ to add your Finnhub key.</div></div>`;return}
   const done=UNI.filter(u=>fresh(u[0])).length,recent=l&&Date.now()-l.t<864e5,canSnap=ranked().n>=60&&!recent;
+  const setup=`<div class="card"><h3>Turn on the daily run</h3><p class="muted" style="margin:0 0 8px">Right now snapshots and practice trades only happen while this app is open. A free GitHub job can do them every weekday at 7:30pm UK, even with your phone off:</p><ol class="muted" style="margin:0;padding-left:20px"><li>On github.com open your Stock-signal- repository, then Settings › Secrets and variables › Actions › New repository secret.</li><li>Name it FINNHUB_KEY, paste your key and save.</li><li>Open the Actions tab, choose “Daily market scan” and press Run workflow.</li></ol></div>`;
   const status=`<div class="card"><div class="head"><div><h3>${T.length?T.length+' snapshot'+(T.length===1?'':'s'):'No snapshots yet'}</h3><p class="muted" style="margin:0">${T.length?`Tracking since ${new Date(T[0].t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})} · next automatic snapshot ${Math.max(0,Math.ceil(7-(Date.now()-l.t)/864e5))===0?'when the next scan finishes':'in '+Math.ceil(7-(Date.now()-l.t)/864e5)+' days'}`:canSnap?'The first snapshot is saved automatically once the market scan finishes.':`Waiting for the market scan: ${done} of ${UNI.length} companies scored.`}</p></div><button id="snapNow" ${canSnap?'':'disabled'}>${recent?'Saved today':'Save a snapshot now'}</button></div><p class="note">Snapshots are saved on this device and only taken while the app is open, so open it at least once a week.</p></div>`;
-  if(!T.length){el.innerHTML=`<div class="stack-g">${intro}${paperHTML()}${status}</div>`;return}
+  const status2=S.srvTrack?`<div class="card"><h3>${T.length} weekly snapshot${T.length===1?'':'s'}</h3><p class="muted" style="margin:0">Saved automatically by the daily run every week. Last run ${esc(runTime())}.</p></div>`:status+(S.srv?'':setup);
+  if(!T.length){el.innerHTML=`<div class="stack-g">${intro}${paperHTML()}${status2}</div>`;return}
   const P=T.map(perf),ripe=T.map(sn=>Date.now()-sn.t>864e5),avg=k=>{const v=P.filter((p,i)=>ripe[i]).map(p=>p[k]).filter(x=>x!==null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
   const G=[['Score’s top buys','b','var(--buy)'],['Analysts’ picks','a','var(--sl)'],['S&P 500','spy','var(--ink)'],['Average big company','all','var(--mut)'],['Score’s top sells','s','var(--sell)']].map(([n,k,c])=>({n,k,c,v:avg(k)}));
   const mx=Math.max(1,...G.map(g=>Math.abs(g.v||0)));
@@ -606,7 +582,7 @@ function renderTrack0(){
   el.innerHTML=`<div class="stack-g">${intro}${paperHTML()}
   <div class="card"><h3>Average return since each snapshot</h3><p class="verdict">${esc(verdict)}</p>${bars}${early}</div>
   <div class="card"><h3>Snapshots</h3><div class="scroll"><table><thead><tr><th>Saved</th><th style="text-align:right">Buys</th><th style="text-align:right">Sells</th><th style="text-align:right">Analysts</th><th style="text-align:right">S&amp;P 500</th></tr></thead><tbody>${rows}</tbody></table></div><p class="note">Price change since each snapshot, equal-weighted, before dividends. Snapshots under a day old aren’t counted in the averages.</p></div>
-  ${status}</div>`;
+  ${status2}</div>`;
   if(S.spy===null)getSpy().then(v=>{if(v&&S.view==='track')renderTrack()});
 }
 document.addEventListener('click',async e=>{if(e.target.id!=='snapNow')return;e.target.disabled=true;e.target.textContent='Saving…';const ok=await takeSnap();if(!ok){e.target.textContent='Scan not finished yet';return}renderTrack()});
@@ -614,15 +590,15 @@ document.addEventListener('click',async e=>{if(e.target.id!=='snapNow')return;e.
 // ---------- practice accounts ----------
 S.paper=store.get('ss.paper',null);
 const pxOf=s=>{const d=S.data[s];return d&&d.q&&d.q.c||null};
-const savePaper=()=>store.set('ss.paper',S.paper);
+const savePaper=()=>{if(!S.srvPaper)store.set('ss.paper',S.paper)};
 function paperVal(P){let v=P.cash;for(const s in P.pos){const px=pxOf(s)||P.pos[s].last;v+=P.pos[s].sh*px}return v}
 function paperBuy(P){const r=ranked(),slots=5-Object.keys(P.pos).length;if(slots<=0||P.cash<1)return;
   const want=r.buys.map(x=>x.s).filter(s=>!P.pos[s]&&pxOf(s)).slice(0,slots);if(!want.length)return;const each=P.cash/want.length;
   for(const s of want){const px=pxOf(s),sh=each/px;P.pos[s]={sh,cost:each,last:px};P.cash-=each;P.log.push({t:Date.now(),k:'Buy',s,sh,px})}}
-function paperMark(){const P=S.paper;if(!P||!S.spy)return;for(const s in P.pos){const px=pxOf(s);if(px)P.pos[s].last=px}
+function paperMark(){const P=S.paper;if(!P||!S.spy||S.srvPaper)return;for(const s in P.pos){const px=pxOf(s);if(px)P.pos[s].last=px}
   const a=paperVal(P),b=P.spySh*S.spy,l=P.hist[P.hist.length-1];
   if(!l||Date.now()-l.t>3*36e5)P.hist.push({t:Date.now(),a,b});else{l.a=a;l.b=b}savePaper()}
-async function paperTick(force){if(!live())return;const r=ranked();if(r.n<60)return;const spy=await getSpy();if(!spy)return;
+async function paperTick(force){if(!live()||S.srvPaper)return;const r=ranked();if(r.n<60)return;const spy=await getSpy();if(!spy)return;
   for(const x of r.buys.slice(0,10)){try{const q=await api('quote',{symbol:x.s});if(num(q.c)){S.data[x.s].q.c=num(q.c);S.data[x.s].q.dp=num(q.dp)}}catch(e){}}
   if(S.paper)for(const s of Object.keys(S.paper.pos)){try{const q=await api('quote',{symbol:s});if(num(q.c)&&S.data[s]){S.data[s].q.c=num(q.c);S.data[s].q.dp=num(q.dp)}}catch(e){}}
   if(!S.paper){S.paper={t:Date.now(),cash:1000,pos:{},log:[],hist:[],spy0:spy,spySh:1000/spy,lastT:Date.now()};paperBuy(S.paper);paperMark();return}
@@ -642,8 +618,7 @@ function paperHTML(){
   <div class="fig" style="min-height:200px"><svg id="pchart" role="img" aria-label="Value of both accounts over time"></svg></div>
   <div class="lg"><span><i style="background:var(--red)"></i>Signal</span><span><i style="background:var(--sl)"></i>S&amp;P 500</span><span><i style="background:var(--line)"></i>$1,000 start</span></div>
   <div class="two" style="margin-top:14px"><div><h3 style="font-size:15px">Signal holdings</h3><ul class="log">${pos||'<li class="muted">No holdings</li>'}</ul></div><div><h3 style="font-size:15px">Trades</h3><ul class="log">${log||'<li class="muted">No trades yet</li>'}</ul></div></div>
-  <div class="row" style="margin-top:12px"><button id="paperReset">Start again with $1,000</button></div>
-  <p class="note">Trades once a day at most, when the app is open and the scan is fresh. No fees included.</p></div>`}
+  ${S.srvPaper?`<p class="note">Trades are made automatically by the daily run each weekday evening (last run ${esc(runTime())}). No fees included.</p>`:`<div class="row" style="margin-top:12px"><button id="paperReset">Start again with $1,000</button></div><p class="note">Trades once a day at most, when the app is open and the scan is fresh. No fees included.</p>`}</div>`}
 let pro;
 function drawPaper(){const s=$('#pchart');if(pro)pro.disconnect();if(!s||!S.paper)return;
   const draw=()=>{const H0=S.paper.hist,W=s.clientWidth,H=s.clientHeight;
@@ -666,7 +641,7 @@ async function openStock(sym){
     try{await loadFull(sym);if(NAMES[sym])saveScan(sym)}catch(e){S.err=e.message;stamp();if(S.sel===sym&&!(S.data[sym]&&S.data[sym].q&&S.data[sym].q.c)){$('#detail').innerHTML='<p class="muted">'+esc(e.message)+'</p>';return}}}
   if(S.sel!==sym||S.view!=='stock')return;renderDetail();extrasFor(sym)}
 async function extrasFor(sym){const d=S.data[sym];if(!live()||!d||!d.loaded||d.lite)return;
-  if(!d.earn||Date.now()-d.earn.t>6e5){try{await loadNews(sym)}catch(e){}}
+  if(!d.ern||Date.now()-d.ern.t>6e5){try{await loadNews(sym)}catch(e){}}
   try{await loadPeers(sym)}catch(e){}
   if(S.view==='stock'&&S.sel===sym){renderExtras();updateLive()}}
 function softRender(){const a=document.activeElement;if(a&&a.closest&&a.closest('#detail .calc')){updateLive();renderExtras();return}const y=scrollY;renderDetail();scrollTo(0,y)}
@@ -683,7 +658,7 @@ function renderCurrent(){if(S.view==='home')renderHome();else if(S.view==='watch
 // ---------- loading and auto-refresh ----------
 let lastFull=0,busy=false;
 async function loadAll(){
-  const errs=[];hydrate();
+  const errs=[];await loadMarket();hydrate();
   for(const sym of active()){try{await loadFull(sym);if(NAMES[sym])saveScan(sym)}catch(e){errs.push(e.message);if(!(S.data[sym]&&S.data[sym].q&&S.data[sym].q.c))S.data[sym]={name:'Couldn’t load',q:{},m:{},rec:null};if(/rejected the key|reach Finnhub/.test(e.message))break}}
   persistScan();if(errs.length)S.err=errs[0]+(errs.length>1?' (+'+(errs.length-1)+' more)':'');stamp();lastFull=Date.now();route();
   if(live()){busy=true;for(const s of active())await extrasFor(s);busy=false;renderCurrent();scan()}}
@@ -695,17 +670,17 @@ async function refreshQuotes(){if(!live()||busy)return;
 async function refreshRanks(){if(!live()||S.view!=='home'||document.hidden)return;const r=ranked(),act=active();
   for(const x of [...r.buys,...r.sells]){if(act.includes(x.s))continue;try{const q=await api('quote',{symbol:x.s},true);if(num(q.c)){S.data[x.s].q.c=num(q.c);S.data[x.s].q.dp=num(q.dp)}}catch(e){break}}
   renderHome()}
-async function fullRefresh(){if(!live()||busy)return;busy=true;lastFull=Date.now();
+async function fullRefresh(){if(!live()||busy)return;busy=true;lastFull=Date.now();await loadMarket();
   for(const sym of active()){try{await loadFull(sym);if(NAMES[sym])saveScan(sym)}catch(e){}}
   if(S.view==='stock'&&S.sel&&!active().includes(S.sel)){try{await loadFull(S.sel)}catch(e){}}
   persistScan();stamp();if(S.view==='stock')softRender();else renderCurrent();
-  for(const s of [...new Set([S.sel,...active()])]){if(!s)continue;const d=S.data[s];if(d&&s===S.sel)d.earn=null;await extrasFor(s)}
+  for(const s of [...new Set([S.sel,...active()])]){if(!s)continue;const d=S.data[s];if(d&&s===S.sel)d.ern=null;await extrasFor(s)}
   busy=false;scan()}
 setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=12;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);if(m&&+m[1]>APPV)location.reload()}catch(e){}}
+const APPV=13;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);if(m&&+m[1]>APPV)location.reload()}catch(e){}}
 setInterval(checkVersion,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
 
 // ---------- events ----------
@@ -714,6 +689,7 @@ document.addEventListener('click',e=>{
   const ed=e.target.closest('[data-edit]');if(ed){e.stopPropagation();S.edit=+ed.dataset.edit;renderPort();$('#pf-n').focus();return}
   const dl=e.target.closest('[data-del]');if(dl){e.stopPropagation();const h=S.port[+dl.dataset.del];if(h){S.port.splice(+dl.dataset.del,1);store.set('ss.port',S.port);S.edit=null;renderPort()}return}
   const ad=e.target.closest('[data-add]');if(ad){e.preventDefault();if(!S.list.includes(ad.dataset.add)){S.list.push(ad.dataset.add);store.set('ss.list',S.list)}renderExtras();return}
+  if(e.target.id==='dcfReset'){delete S.dcf[S.sel];store.set('ss.dcf2',S.dcf);softRender();return}
   const tb=e.target.closest('[data-c]');if(tb){S.chart=tb.dataset.c;for(const x of document.querySelectorAll('#ctabs button'))x.setAttribute('aria-pressed',x===tb);drawChart();return}
   const op=e.target.closest('[data-open]');if(op&&!e.target.closest('button')){openSym(op.dataset.open);return}
   if(e.target.id==='pf-cancel'){S.edit=null;S.prefill='';renderPort()}
@@ -726,7 +702,7 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='pform')return;e.p
   store.set('ss.port',S.port);S.edit=null;S.prefill='';document.activeElement.blur();renderPort();
   if(!S.data[s]||!S.data[s].q.c||S.data[s].lite){try{await loadFull(s)}catch(err){S.err=err.message;stamp()}renderPort();extrasFor(s)}});
 let tmr;document.addEventListener('input',e=>{
-  if(e.target.closest('#detail')){const k=e.target.dataset.k;if(!k)return;const dc=dcfOf(S.sel),v=parseFloat(e.target.value);dc[k]=isFinite(v)?v:null;const o=document.getElementById('o-'+k);if(o)o.textContent=e.target.value+'%';store.set('ss.dcf',S.dcf);updateLive();return}
+  if(e.target.closest('#detail')){const k=e.target.dataset.k;if(!k)return;const dc={...dcfOf(S.sel),auto:false},v=parseFloat(e.target.value);dc[k]=isFinite(v)?v:null;S.dcf[S.sel]=dc;const o=document.getElementById('o-'+k);if(o)o.textContent=e.target.value+'%';store.set('ss.dcf2',S.dcf);updateLive();return}
   if(!e.target.classList.contains('sq'))return;const inp=e.target,ul=inp.nextElementSibling,q=inp.value.trim();clearTimeout(tmr);if(!q){ul.innerHTML='';return}
   tmr=setTimeout(async()=>{let items=[];const ql=q.toLowerCase();
     const local=[...UNI,...Object.entries(DEMO).map(([s,d])=>[s,d.name])].filter(([s,n])=>s.toLowerCase().startsWith(ql)||n.toLowerCase().includes(ql));
@@ -738,8 +714,8 @@ $('#back').addEventListener('click',()=>{if(history.length>1)history.back();else
 $('#star').addEventListener('click',()=>{const s=S.sel;if(S.list.includes(s))S.list=S.list.filter(x=>x!==s);else S.list.push(s);store.set('ss.list',S.list);updStar()});
 $('#toPort').addEventListener('click',()=>{S.edit=null;S.prefill=S.sel;location.hash='port';setTimeout(()=>{const n=$('#pf-n');if(n)n.focus()},50)});
 $('#keyBtn').addEventListener('click',()=>{const kb=$('#keybox');kb.classList.toggle('on');$('#keyIn').value=S.key;$('#keyMsg').textContent=S.key?'Current key ends …'+S.key.slice(-4)+'.':'';if(kb.classList.contains('on'))scrollTo(0,0)});
-$('#keySave').addEventListener('click',()=>{S.key=$('#keyIn').value.replace(/[^A-Za-z0-9]/g,'');store.set('ss.key',S.key);S.data={};S.dcf={};store.set('ss.dcf',{});$('#keyMsg').textContent='Saved key ending …'+S.key.slice(-4)+'.';$('#keybox').classList.remove('on');$('#status').textContent='Loading live data…';loadAll()});
-$('#keyClear').addEventListener('click',()=>{S.key='';store.set('ss.key','');S.data={};S.dcf={};store.set('ss.dcf',{});$('#keybox').classList.remove('on');loadAll()});
+$('#keySave').addEventListener('click',()=>{S.key=$('#keyIn').value.replace(/[^A-Za-z0-9]/g,'');store.set('ss.key',S.key);S.data={};S.dcf={};store.set('ss.dcf2',{});$('#keyMsg').textContent='Saved key ending …'+S.key.slice(-4)+'.';$('#keybox').classList.remove('on');$('#status').textContent='Loading live data…';loadAll()});
+$('#keyClear').addEventListener('click',()=>{S.key='';store.set('ss.key','');S.data={};S.dcf={};store.set('ss.dcf2',{});$('#keybox').classList.remove('on');loadAll()});
 $('#keyTest').addEventListener('click',async()=>{const k=$('#keyIn').value.replace(/[^A-Za-z0-9]/g,''),m=$('#keyMsg');if(!k){m.textContent='Paste your key first.';return}m.textContent='Testing…';
   try{const r=await fetch('https://finnhub.io/api/v1/quote?symbol=AAPL&token='+encodeURIComponent(k));let j=null;try{j=await r.json()}catch(e){}
     m.textContent=r.ok&&j&&num(j.c)?'✅ Key ending …'+k.slice(-4)+' works. Apple is $'+f(j.c,2)+'. Press Save.':'❌ Finnhub rejected it (HTTP '+r.status+(j&&j.error?': '+j.error:'')+'). Copy the code from the API Key box at the top of finnhub.io/dashboard.'}
