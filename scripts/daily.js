@@ -14,7 +14,7 @@ const read=(f,d)=>{try{return JSON.parse(fs.readFileSync(path.join(DATA,f),'utf8
 const write=(f,v)=>fs.writeFileSync(path.join(DATA,f),JSON.stringify(v,(k,x)=>typeof x==='number'&&!Number.isInteger(x)?+x.toFixed(4):x));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const num=SS.num,NOW=+process.env.NOW_MS||Date.now(),TODAY=new Date(NOW).toISOString().slice(0,10),DAY=864e5,WEEK=7*DAY;
-const FEE=0.0015; // Trading 212 currency conversion fee on US shares
+const FEE=0; // no trading fees in the practice accounts
 const safeName=s=>s.replace(/[^A-Z0-9.\-]/gi,'_');
 
 const calls=[];
@@ -99,7 +99,7 @@ async function push(title,body,{tags='chart_with_upwards_trend',prio=3}={}){
   const buys=ok.filter(([s,d])=>d.sc.v==='Buy').sort((a,b)=>b[1].sc.s-a[1].sc.s),sells=ok.filter(([s,d])=>d.sc.v==='Sell').sort((a,b)=>a[1].sc.s-b[1].sc.s);
   const px=s=>stocks[s]&&stocks[s].q.c;
 
-  // practice accounts: $1,000 following the score vs $1,000 in the S&P 500 (0.15% fee on every trade)
+  // practice accounts: $1,000 following the score vs $1,000 in the S&P 500 (no fees)
   let P=read('paper.json',null);const trades=[];
   const buyTop=()=>{const slots=5-Object.keys(P.pos).length;if(slots<=0||P.cash<1)return;const want=buys.map(x=>x[0]).filter(s=>!P.pos[s]).slice(0,slots);if(!want.length)return;const each=P.cash/want.length;
     for(const s of want){const c=px(s),sh=each*(1-FEE)/c;P.pos[s]={sh,cost:each,last:c};P.cash-=each;P.fees=(P.fees||0)+each*FEE;P.log.push({t:NOW,k:'Buy',s,sh,px:c,sc:stocks[s].sc.s});trades.push('bought '+s)}};

@@ -258,7 +258,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 23.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 24.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="score.js"></script>
@@ -307,7 +307,7 @@ peind:['P/E vs industry','This company’s P/E divided by the median P/E of its 
  rank:['Top buys and sells','About 100 of the largest US companies are scored every 6 hours and ranked. Rankings use price, company and analyst data; open a stock to add its competitors to the full score.',''],
  action:['Buy more, hold, trim or sell','Each holding gets an action from simple rules: Sell if the score is 3.5 or less; Trim if one stock is over 30% of your money or trades well above fair value; Take profit if you are up 50%+ and the score has weakened; Buy more if the score is 6.5+ and the price is below fair value; otherwise Hold.','Fair value comes from the DCF on each stock’s page. Buy below is 15% under it, sell above is 20% over it.'],
  track:['Track record','Every week the app saves its Top 10 buys and Top 10 sells with their prices, plus analysts’ 10 favourite stocks and the S&P 500. Later it checks how each group has done since.','If the score works, its buys should beat the S&P 500 and analysts’ picks, and its sells should do worst. Returns are equal-weighted price changes without dividends.'],
- paper:['Practice accounts','Two pretend accounts that each started with $1,000 on the same day. The Signal account buys the 5 highest-scoring stocks, sells any holding whose score falls to Sell (3.5 or below), and spends the cash on the next best Buy. The S&P 500 account puts everything into SPY and never trades.','Trades happen at most once a day, when the app is open and the market scan is fresh. No fees or currency charges are included; Trading 212 adds a 0.15% FX fee on US stocks.'],
+ paper:['Practice accounts','Two pretend accounts that each started with $1,000 on the same day. The Signal account buys the 5 highest-scoring stocks, sells any holding whose score falls to Sell (3.5 or below), and spends the cash on the next best Buy. The S&P 500 account puts everything into SPY and never trades.','Trades happen at most once a day, when the app is open and the market scan is fresh. No trading fees are included.'],
  pb:['Price / book (P/B)','Share price ÷ the company’s net assets per share. Used for banks and insurers instead of cash-flow measures.','Lower is cheaper; banks often trade around 1–2×.'],
  eq:['Earnings quality','Free cash flow ÷ net profit. Checks that reported profit turns into real cash.','Around 1× or more is healthy; well below 1× can mean profits are flattered by accounting.'],
  dil:['Share dilution','How fast the number of shares is growing each year. New shares shrink your slice of the company; buybacks grow it.','Appears once the daily run has collected 60 days of share counts.'],
@@ -761,7 +761,7 @@ function paperHTML(){
   <div class="fig" style="min-height:200px"><svg id="pchart" role="img" aria-label="Value of both accounts over time"></svg></div>
   <div class="lg"><span><i style="background:var(--red)"></i>Signal</span><span><i style="background:var(--sl)"></i>S&amp;P 500</span><span><i style="background:var(--line)"></i>$1,000 start</span></div>
   <div class="two" style="margin-top:14px"><div><h3 style="font-size:15px">Signal holdings</h3><ul class="log">${pos||'<li class="muted">No holdings</li>'}</ul></div><div><h3 style="font-size:15px">Trades</h3><ul class="log">${log||'<li class="muted">No trades yet</li>'}</ul></div></div>
-  ${S.srvPaper?`<p class="note">Trades are made automatically by the daily run each weekday evening (last run ${esc(runTime())}). Every trade${P.feeFrom?' since '+esc(new Date(P.feeFrom).toLocaleDateString('en-GB',{day:'numeric',month:'short'})):''} pays Trading 212’s 0.15% currency fee${P.fees?` ($${f(P.fees,2)} so far)`:''}; the S&P 500 account paid it once when it bought.</p>`:`<div class="row" style="margin-top:12px"><button id="paperReset">Start again with $1,000</button></div><p class="note">Trades once a day at most, when the app is open and the scan is fresh. No fees included.</p>`}</div>`}
+  ${S.srvPaper?`<p class="note">Trades are made automatically by the daily run each weekday evening (last run ${esc(runTime())}). No trading fees are included.</p>`:`<div class="row" style="margin-top:12px"><button id="paperReset">Start again with $1,000</button></div><p class="note">Trades once a day at most, when the app is open and the scan is fresh. No fees included.</p>`}</div>`}
 let pro;
 function drawPaper(){const s=$('#pchart');if(pro)pro.disconnect();if(!s||!S.paper)return;
   const draw=()=>{const H0=S.paper.hist,W=s.clientWidth,H=s.clientHeight;
@@ -883,7 +883,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=23;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
+const APPV=24;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
   if(m&&+m[1]>APPV){let last=0;try{last=+sessionStorage.getItem('ss.reload')||0}catch(e){}if(Date.now()-last<6e4)return;try{sessionStorage.setItem('ss.reload',Date.now())}catch(e){}
     if('caches' in window){try{const c=await caches.open('signal-v1'),base=location.origin+location.pathname.replace(/index\.html$/,'');await c.put(new Request(base+'index.html'),new Response(t,{headers:{'content-type':'text/html'}}));const sc=await fetch('score.js?v='+Date.now(),{cache:'no-store'});if(sc.ok)await c.put(new Request(base+'score.js'),sc)}catch(e){}}
     location.reload()}}catch(e){}}
