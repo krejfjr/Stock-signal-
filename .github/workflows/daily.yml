@@ -5,6 +5,11 @@ on:
     # 19:30 UTC on weekdays = 7:30pm UK in winter, 8:30pm UK in summer (US market open)
     - cron: '30 19 * * 1-5'
   workflow_dispatch:
+    inputs:
+      test_alert:
+        description: 'Send a test alert to your phone'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -16,21 +21,24 @@ concurrency:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Score the market and run the practice accounts
+      - name: Score the market, run the practice accounts and send alerts
         env:
           FINNHUB_KEY: ${{ secrets.FINNHUB_KEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          ALERT_TICKERS: ${{ vars.ALERT_TICKERS }}
+          ALERT_TEST: ${{ inputs.test_alert && '1' || '' }}
         run: node scripts/daily.js
       - name: Save results
         run: |
           git config user.name "stock-signal-bot"
           git config user.email "stock-signal-bot@users.noreply.github.com"
-          git add data
+          git add -A data
           git diff --cached --quiet || git commit -m "Daily data $(date -u +%F)"
           git pull --rebase --autostash
           git push

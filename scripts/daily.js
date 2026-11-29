@@ -1,15 +1,21 @@
-// Daily job: scores the market, runs the practice accounts and saves weekly snapshots.
-// Runs on GitHub Actions (see .github/workflows/daily.yml). Needs the FINNHUB_KEY secret.
+// Daily job: scores the S&P 500, runs the practice accounts, saves snapshots, price history and alerts.
+// Runs on GitHub Actions (see .github/workflows/daily.yml).
+// Secrets: FINNHUB_KEY (required), NTFY_TOPIC (optional, for phone alerts). Variable: ALERT_TICKERS (optional).
 'use strict';
-const fs=require('fs'),path=require('path');
+const fs=require('fs'),path=require('path'),crypto=require('crypto');
 const SS=require('../score.js');
 const KEY=process.env.FINNHUB_KEY,BASE=process.env.FINNHUB_BASE||'https://finnhub.io/api/v1';
+const TOPIC=(process.env.NTFY_TOPIC||'').trim(),NTFY=process.env.NTFY_BASE||'https://ntfy.sh';
+const ALERT=(process.env.ALERT_TICKERS||'').toUpperCase().split(/[^A-Z0-9.\-]+/).filter(Boolean);
+const APP_URL=process.env.APP_URL||'https://krejfjr.github.io/Stock-signal-/';
 if(!KEY){console.error('FINNHUB_KEY is not set. Add it under Settings > Secrets and variables > Actions.');process.exit(1)}
-const DATA=path.join(__dirname,'..','data');fs.mkdirSync(DATA,{recursive:true});
+const DATA=path.join(__dirname,'..','data');fs.mkdirSync(path.join(DATA,'p'),{recursive:true});
 const read=(f,d)=>{try{return JSON.parse(fs.readFileSync(path.join(DATA,f),'utf8'))}catch(e){return d}};
 const write=(f,v)=>fs.writeFileSync(path.join(DATA,f),JSON.stringify(v,(k,x)=>typeof x==='number'&&!Number.isInteger(x)?+x.toFixed(4):x));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const num=SS.num,NOW=+process.env.NOW_MS||Date.now(),TODAY=new Date(NOW).toISOString().slice(0,10),WEEK=7*864e5;
+const num=SS.num,NOW=+process.env.NOW_MS||Date.now(),TODAY=new Date(NOW).toISOString().slice(0,10),DAY=864e5,WEEK=7*DAY;
+const FEE=0.0015; // Trading 212 currency conversion fee on US shares
+const safeName=s=>s.replace(/[^A-Z0-9.\-]/gi,'_');
 
 const calls=[];
 async function api(p,params={}){
@@ -22,60 +28,86 @@ async function api(p,params={}){
     if(!r.ok)return null;
     try{return await r.json()}catch(e){return null}}
   return null}
-const series=a=>Array.isArray(a)?a.filter(x=>num(x.v)!==null&&x.period).map(x=>({t:+new Date(x.period),v:x.v})).sort((a,b)=>a.t-b.t).slice(-32):[];
+const series=a=>Array.isArray(a)?a.filter(x=>num(x.v)!==null&&x.period).map(x=>({t:+new Date(x.period),v:x.v})).sort((a,b)=>a.t-b.t).slice(-24):[];
+
+// S&P 500 members from Wikipedia, refreshed weekly; the original list is always included
+async function universe(){
+  const U=read('universe.json',null);
+  if(U&&NOW-U.t<WEEK&&U.list&&U.list.length>400)return U.list;
+  if(process.env.SKIP_WIKI)return U&&U.list||SS.UNI;
+  try{const html=await(await fetch('https://en.wikipedia.org/wiki/List_of_S%26P_500_companies',{headers:{'User-Agent':'stock-signal (github.com/krejfjr/Stock-signal-)'}})).text();
+    const tbl=html.slice(html.indexOf('id="constituents"'));const body=tbl.slice(0,tbl.indexOf('</table>'));const list=[];
+    for(const row of body.split('<tr')){const cells=row.split(/<td[^>]*>/).slice(1).map(c=>c.replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&#39;/g,"'").trim());
+      if(cells.length>=2&&/^[A-Z][A-Z.\-]{0,6}$/.test(cells[0]))list.push([cells[0],cells[1]])}
+    if(list.length>400){write('universe.json',{t:NOW,list});console.log(`S&P 500 list: ${list.length} companies`);return list}}
+  catch(e){console.log('Could not refresh the S&P 500 list: '+e.message)}
+  return U&&U.list||SS.UNI}
+
+async function push(title,body,{tags='chart_with_upwards_trend',prio=3}={}){
+  if(!TOPIC)return;
+  try{await fetch(NTFY+'/'+encodeURIComponent(TOPIC),{method:'POST',body,headers:{Title:title,Tags:tags,Priority:String(prio),Click:APP_URL}})}catch(e){console.log('Alert failed: '+e.message)}}
 
 (async()=>{
   const prev=read('market.json',{stocks:{}}),P0=prev.stocks||{},stocks={};
+  const list=await universe(),seen=new Set(),U=[];
+  for(const [s,n] of [...list,...SS.UNI])if(!seen.has(s)){seen.add(s);U.push([s,n])}
+  // refresh slow-changing data (profile, analysts, earnings) for a seventh of the list each day
+  const slot=Math.floor(NOW/DAY)%7,due=(i,t)=>!t||NOW-t>WEEK+DAY||(i%7===slot&&NOW-t>DAY);
   let n=0;
-  for(const [sym,name] of SS.UNI){
-    const old=P0[sym]||{};
+  const fetchOne=async(sym,name,i,old,full)=>{
     const q=await api('quote',{symbol:sym});
-    if(!q||!(num(q.c)>0)){if(old.q)stocks[sym]=old;continue}
+    if(!q||!(num(q.c)>0))return old&&old.q?old:null;
     const mt=await api('stock/metric',{symbol:sym,metric:'all'})||{};
     const d={name:old.name||name,ind:old.ind||null,q:{c:num(q.c),dp:num(q.dp)},m:SS.metr(mt.metric,null),
       hist:{pe:series(mt.series&&mt.series.quarterly&&(mt.series.quarterly.peTTM||mt.series.quarterly.pe)),margin:series(mt.series&&mt.series.quarterly&&mt.series.quarterly.netMargin)},
       logo:old.logo||null,rec:old.rec||null,recT:old.recT||0,earn:old.earn||[],earnT:old.earnT||0,shares:old.shares||[],profT:old.profT||0,sh:old.sh||[]};
     if(!d.hist.pe.length&&old.hist)d.hist=old.hist;
-    if(NOW-d.profT>WEEK-36e5||!d.logo){const p=await api('stock/profile2',{symbol:sym});if(p&&p.name){d.name=p.name;if(p.logo)d.logo=p.logo;d.ind=p.finnhubIndustry||d.ind;d.m.mcap=num(p.marketCapitalization);
-      if(num(p.shareOutstanding)>0){d.shares=d.shares.filter(x=>NOW-x.t<400*864e5);d.shares.push({t:NOW,v:p.shareOutstanding})}d.profT=NOW}}
+    if(full!==false&&due(i,d.profT)){const p=await api('stock/profile2',{symbol:sym});if(p&&p.name){d.name=p.name;if(p.logo)d.logo=p.logo;d.ind=p.finnhubIndustry||d.ind;d.m.mcap=num(p.marketCapitalization);
+      if(num(p.shareOutstanding)>0){d.shares=d.shares.filter(x=>NOW-x.t<400*DAY);d.shares.push({t:NOW,v:p.shareOutstanding})}}d.profT=NOW}
     else if(old.m)d.m.mcap=old.m.mcap;
-    if(NOW-d.recT>WEEK-36e5){const rc=await api('stock/recommendation',{symbol:sym});const r0=Array.isArray(rc)&&rc[0];if(r0){d.rec={sb:r0.strongBuy||0,b:r0.buy||0,h:r0.hold||0,s:r0.sell||0,ss:r0.strongSell||0,period:r0.period};d.recT=NOW}}
-    if(NOW-d.earnT>WEEK-36e5){const e=await api('stock/earnings',{symbol:sym,limit:4});if(Array.isArray(e)){d.earn=e.slice(0,4).map(x=>({actual:num(x.actual),estimate:num(x.estimate),period:x.period}));d.earnT=NOW}}
-    // yearly rate of share-count change, once there are at least 60 days of history
-    const sh=d.shares;if(sh.length>=2){const a=sh[0],b=sh[sh.length-1],yrs=(b.t-a.t)/(365*864e5);if(yrs>=60/365)d.dil=((b.v/a.v)**(1/yrs)-1)*100}
-    stocks[sym]=d;n++;
-    if(n%10===0)console.log(`Scanned ${n}/${SS.UNI.length}`);
-  }
-  const ctx=SS.buildCtx(stocks);
-  for(const sym in stocks){const d=stocks[sym],sc=SS.scoreOne(sym,d,ctx,null);if(!sc||sc.s==null){d.sc=null;continue}
+    if(full!==false&&due(i,d.recT)){const rc=await api('stock/recommendation',{symbol:sym});const r0=Array.isArray(rc)&&rc[0];if(r0)d.rec={sb:r0.strongBuy||0,b:r0.buy||0,h:r0.hold||0,s:r0.sell||0,ss:r0.strongSell||0,period:r0.period};d.recT=NOW}
+    if(full!==false&&due(i,d.earnT)){const e=await api('stock/earnings',{symbol:sym,limit:4});if(Array.isArray(e))d.earn=e.slice(0,4).map(x=>({actual:num(x.actual),estimate:num(x.estimate),period:x.period}));d.earnT=NOW}
+    const sh=d.shares;if(sh.length>=2){const a=sh[0],b=sh[sh.length-1],yrs=(b.t-a.t)/(365*DAY);if(yrs>=60/365)d.dil=((b.v/a.v)**(1/yrs)-1)*100}
+    return d};
+  for(let i=0;i<U.length;i++){const [sym,name]=U[i];const d=await fetchOne(sym,name,i,P0[sym]||{});if(d)stocks[sym]=d;if(++n%25===0)console.log(`Scanned ${n}/${U.length}`)}
+
+  const ctx=SS.buildCtx(stocks),changes=[];
+  for(const sym in stocks){const d=stocks[sym],before=P0[sym]&&P0[sym].sc&&P0[sym].sc.v,sc=SS.scoreOne(sym,d,ctx,null);if(!sc||sc.s==null){d.sc=null;continue}
     const hist=(d.sh||[]).filter(x=>x.d!==TODAY),sm=SS.smooth(hist,sc.s);
     d.sh=[...hist,{d:TODAY,s:Math.round(sc.s*100)/100}].slice(-5);
-    d.sc={s:Math.round(sm*100)/100,today:Math.round(sc.s*100)/100,v:SS.verdict(sm),n:sc.n,N:sc.N}}
+    d.sc={s:Math.round(sm*100)/100,today:Math.round(sc.s*100)/100,v:SS.verdict(sm),n:sc.n,N:sc.N};
+    if(before&&before!==d.sc.v&&d.sc.n>=d.sc.N*0.7)changes.push({s:sym,from:before,to:d.sc.v,sc:d.sc.s})}
+  changes.sort((a,b)=>(b.to!=='Hold')-(a.to!=='Hold')||b.sc-a.sc);
   const spyQ=await api('quote',{symbol:'SPY'}),spy=spyQ&&num(spyQ.c)>0?num(spyQ.c):(prev.spy&&prev.spy.c)||null;
-  write('market.json',{t:NOW,spy:{c:spy,dp:spyQ&&num(spyQ.dp)},stocks});
-  console.log(`Saved ${Object.keys(stocks).length} stocks.`);
-  // daily price history (about 400 days) for the portfolio chart
-  const PR=read('prices.json',{d:[],p:{}});let idx=PR.d.indexOf(TODAY);if(idx<0){PR.d.push(TODAY);idx=PR.d.length-1}
-  const putP=(s,c)=>{const arr=PR.p[s]||(PR.p[s]=[]);while(arr.length<PR.d.length)arr.push(null);arr[idx]=c};
-  for(const s in stocks)if(stocks[s].q&&stocks[s].q.c)putP(s,stocks[s].q.c);if(spy)putP('SPY',spy);
-  for(const s in PR.p)while(PR.p[s].length<PR.d.length)PR.p[s].push(null);
-  if(PR.d.length>400){const cut=PR.d.length-400;PR.d=PR.d.slice(cut);for(const s in PR.p)PR.p[s]=PR.p[s].slice(cut)}
-  write('prices.json',PR);
+  let fx=prev.fx||null;
+  try{const j=await(await fetch('https://api.frankfurter.app/latest?from=USD&to=GBP')).json();if(j&&j.rates&&num(j.rates.GBP))fx={GBP:j.rates.GBP,d:j.date}}catch(e){}
+  // keep today's list of changes if the job runs twice in one day
+  const ch=prev.changesD===TODAY&&!changes.length?(prev.changes||[]):changes;
+  write('market.json',{t:NOW,spy:{c:spy,dp:spyQ&&num(spyQ.dp)},fx,changes:ch,changesD:TODAY,prevT:prev.t||null,stocks});
+  console.log(`Saved ${Object.keys(stocks).length} stocks, ${changes.length} rating changes.`);
+
+  // daily price history, one small file per stock (about 400 days) for charts
+  const putP=(s,c)=>{if(!c)return;const f='p/'+safeName(s)+'.json',P=read(f,{d:[],c:[]}),k=P.d.indexOf(TODAY);if(k<0){P.d.push(TODAY);P.c.push(c)}else P.c[k]=c;
+    if(P.d.length>400){P.d=P.d.slice(-400);P.c=P.c.slice(-400)}write(f,P)};
+  const old=read('prices.json',null);
+  if(old&&old.d){for(const s in old.p){const f='p/'+safeName(s)+'.json',P=read(f,{d:[],c:[]});old.d.forEach((d,i)=>{if(old.p[s][i]!=null&&!P.d.includes(d)){P.d.push(d);P.c.push(old.p[s][i])}});const o=P.d.map((d,i)=>[d,P.c[i]]).sort();write(f,{d:o.map(x=>x[0]),c:o.map(x=>x[1])})}
+    fs.unlinkSync(path.join(DATA,'prices.json'))}
+  for(const s in stocks)putP(s,stocks[s].q&&stocks[s].q.c);putP('SPY',spy);
 
   // ranked lists from the smoothed scores; at least 70% of indicators needed to be ranked
   const ok=Object.entries(stocks).filter(([s,d])=>d.sc&&d.sc.n>=d.sc.N*0.7&&d.q&&d.q.c);
   const buys=ok.filter(([s,d])=>d.sc.v==='Buy').sort((a,b)=>b[1].sc.s-a[1].sc.s),sells=ok.filter(([s,d])=>d.sc.v==='Sell').sort((a,b)=>a[1].sc.s-b[1].sc.s);
   const px=s=>stocks[s]&&stocks[s].q.c;
 
-  // practice accounts: $1,000 following the score vs $1,000 in the S&P 500
-  let P=read('paper.json',null);
+  // practice accounts: $1,000 following the score vs $1,000 in the S&P 500 (0.15% fee on every trade)
+  let P=read('paper.json',null);const trades=[];
   const buyTop=()=>{const slots=5-Object.keys(P.pos).length;if(slots<=0||P.cash<1)return;const want=buys.map(x=>x[0]).filter(s=>!P.pos[s]).slice(0,slots);if(!want.length)return;const each=P.cash/want.length;
-    for(const s of want){const c=px(s),sh=each/c;P.pos[s]={sh,cost:each,last:c};P.cash-=each;P.log.push({t:NOW,k:'Buy',s,sh,px:c,sc:stocks[s].sc.s})}};
+    for(const s of want){const c=px(s),sh=each*(1-FEE)/c;P.pos[s]={sh,cost:each,last:c};P.cash-=each;P.fees=(P.fees||0)+each*FEE;P.log.push({t:NOW,k:'Buy',s,sh,px:c,sc:stocks[s].sc.s});trades.push('bought '+s)}};
   if(spy){
-    if(!P){P={t:NOW,cash:1000,pos:{},log:[],hist:[],spy0:spy,spySh:1000/spy,lastD:TODAY};buyTop()}
+    if(!P){P={t:NOW,cash:1000,pos:{},log:[],hist:[],spy0:spy,spySh:1000*(1-FEE)/spy,fees:1000*FEE,feeFrom:TODAY,lastD:TODAY};buyTop()}
     else if(P.lastD!==TODAY){
-      for(const s of Object.keys(P.pos)){const d=stocks[s];if(d&&d.sc&&d.sc.v==='Sell'&&px(s)){const h=P.pos[s],c=px(s);P.cash+=h.sh*c;P.log.push({t:NOW,k:'Sell',s,sh:h.sh,px:c,pl:h.sh*c-h.cost,sc:d.sc.s});delete P.pos[s]}}
-      buyTop();P.lastD=TODAY}
+      for(const s of Object.keys(P.pos)){const d=stocks[s];if(d&&d.sc&&d.sc.v==='Sell'&&px(s)){const h=P.pos[s],c=px(s),gross=h.sh*c;P.cash+=gross*(1-FEE);P.fees=(P.fees||0)+gross*FEE;P.log.push({t:NOW,k:'Sell',s,sh:h.sh,px:c,pl:gross*(1-FEE)-h.cost,sc:d.sc.s});trades.push('sold '+s);delete P.pos[s]}}
+      buyTop();P.lastD=TODAY;if(!P.feeFrom)P.feeFrom=TODAY}
     for(const s in P.pos)if(px(s))P.pos[s].last=px(s);
     const a=P.cash+Object.entries(P.pos).reduce((t,[s,h])=>t+h.sh*(px(s)||h.last),0),b=P.spySh*spy;
     P.hist=P.hist.filter(x=>x.d!==TODAY);P.hist.push({t:NOW,d:TODAY,a,b});
@@ -89,4 +121,25 @@ const series=a=>Array.isArray(a)?a.filter(x=>num(x.v)!==null&&x.period).map(x=>(
     const an=Object.entries(stocks).filter(([s,d])=>anS(d)!==null).sort((a,b)=>anS(b[1])-anS(a[1]));
     T.push({t:NOW,buys:pick(buys),sells:pick(sells),an:pick(an),all:Object.keys(stocks).map(s=>({s,c:px(s)})),spy});
     write('track.json',T);console.log('Saved weekly snapshot.')}
+
+  // phone alerts (ntfy) for the tickers in ALERT_TICKERS; state is stored as hashes so the public repo doesn't reveal them
+  if(TOPIC){
+    const A=read('alerts.json',{}),key=s=>crypto.createHash('sha256').update(TOPIC+'|'+s).digest('hex').slice(0,16),lines=[];let urgent=false;
+    const ahead=new Date(NOW+3*DAY).toISOString().slice(0,10);
+    for(const sym of ALERT){
+      let d=stocks[sym];
+      if(!d){d=await fetchOne(sym,sym,0,{},false);if(d){const sc=SS.scoreOne(sym,d,ctx,null);d.sc=sc&&sc.s!=null?{s:sc.s,v:sc.v,n:sc.n,N:sc.N}:null}}
+      if(!d||!d.sc)continue;
+      const k=key(sym),st=A[k]||{};
+      if(st.v&&st.v!==d.sc.v){lines.push(`${sym} is now a ${d.sc.v} (${d.sc.s.toFixed(1)}/10, was ${st.v})`);if(d.sc.v==='Sell')urgent=true}
+      st.v=d.sc.v;
+      const iv=SS.intrinsic(SS.autoDCF(d));
+      if(iv&&d.sc.s<6.5&&d.q.c>iv.v*1.2&&(!st.hiT||NOW-st.hiT>WEEK)){lines.push(`${sym} is above its "consider selling" price ($${d.q.c.toFixed(2)} vs about $${(iv.v*1.2).toFixed(0)})`);st.hiT=NOW}
+      const cal=await api('calendar/earnings',{symbol:sym,from:TODAY,to:ahead});const e=cal&&cal.earningsCalendar&&cal.earningsCalendar.find(x=>x.date);
+      if(e&&st.earnD!==e.date){const when=e.date===TODAY?'today':new Date(e.date+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'long'});lines.push(`${sym} reports earnings ${when}${e.hour==='amc'?' after the US close':e.hour==='bmo'?' before the US open':''}`);st.earnD=e.date}
+      A[k]=st}
+    write('alerts.json',A);
+    if(trades.length)lines.push('Practice account: '+trades.join(', '));
+    if(lines.length){await push(lines.length===1?'Stock Signal':`Stock Signal: ${lines.length} updates`,lines.join('\n'),{tags:urgent?'warning':'chart_with_upwards_trend',prio:urgent?4:3});console.log(`Sent ${lines.length} alerts.`)}
+    else if(process.env.ALERT_TEST)await push('Stock Signal','Alerts are working. You will hear from me when something changes.')}
 })().catch(e=>{console.error(e.message||e);process.exit(1)});
