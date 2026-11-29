@@ -258,7 +258,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 22.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 23.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="score.js"></script>
@@ -883,7 +883,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=22;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
+const APPV=23;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
   if(m&&+m[1]>APPV){let last=0;try{last=+sessionStorage.getItem('ss.reload')||0}catch(e){}if(Date.now()-last<6e4)return;try{sessionStorage.setItem('ss.reload',Date.now())}catch(e){}
     if('caches' in window){try{const c=await caches.open('signal-v1'),base=location.origin+location.pathname.replace(/index\.html$/,'');await c.put(new Request(base+'index.html'),new Response(t,{headers:{'content-type':'text/html'}}));const sc=await fetch('score.js?v='+Date.now(),{cache:'no-store'});if(sc.ok)await c.put(new Request(base+'score.js'),sc)}catch(e){}}
     location.reload()}}catch(e){}}
