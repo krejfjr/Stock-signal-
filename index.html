@@ -142,6 +142,12 @@ td.cat{font-size:13px;font-weight:600;color:var(--mut);padding-top:16px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.chip{border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;font-variant-numeric:tabular-nums}
 .chip b{display:block;font-size:15px}.beat{border-color:var(--buy)}.miss{border-color:var(--sell)}
 .next{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;background:var(--pan);border-radius:12px;padding:12px 14px}.next .big{font-size:28px}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.stats div{background:var(--pan);border-radius:16px;padding:14px}.stats b{display:block;font-size:28px;font-weight:800;letter-spacing:-.02em}.stats span{font-size:13px;color:var(--mut)}
+.urow{border-top:1px solid var(--line);padding:12px 2px}.urow:first-child{border-top:0}
+.urow .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.urow .acts button{min-height:34px;padding:0 12px;font-size:13px}
+.tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--pan);color:var(--mut);margin-left:6px}.tag.bad{background:var(--sellT);color:var(--sellD)}.tag.ok{background:var(--buyT);color:var(--buyD)}
 tr.me td{font-weight:600;background:var(--pan)}tr.medr td{color:var(--mut);font-style:italic}
 td a.add{font-weight:600;text-decoration:none}
 details{margin-top:10px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
@@ -246,12 +252,13 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
   <section class="view" id="v-watch" hidden></section>
   <section class="view" id="v-port" hidden></section>
   <section class="view" id="v-track" hidden></section>
+  <section class="view" id="v-admin" hidden></section>
   <section class="view" id="v-stock" hidden>
     <div class="stockbar"><button class="ghost" id="back">‹ Back</button><div class="row"><button class="star" id="star" aria-pressed="false">☆ Watchlist</button><button id="toPort">+ Portfolio</button></div></div>
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 21.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 22.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="score.js"></script>
@@ -843,10 +850,10 @@ async function extrasFor(sym){const d=S.data[sym];if(!live()||!d||!d.loaded||d.l
 function softRender(){const a=document.activeElement;if(a&&a.closest&&a.closest('#detail .calc')){updateLive();renderExtras();return}const y=scrollY;renderDetail();scrollTo(0,y)}
 
 // ---------- routing ----------
-function show(v){S.view=v;if(v!=='stock')wsClose();for(const x of ['home','watch','port','track','stock'])$('#v-'+x).hidden=x!==v;
+function show(v){S.view=v;if(v!=='stock')wsClose();for(const x of ['home','watch','port','track','admin','stock'])$('#v-'+x).hidden=x!==v;
   for(const a of document.querySelectorAll('.nav a'))if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
-  hideTip();if(v==='home')renderHome();else if(v==='watch')renderWatch();else if(v==='port')renderPort();else if(v==='track')renderTrack()}
-function route(){const h=decodeURIComponent(location.hash.slice(1))||'home';if(h.startsWith('s-')){openStock(h.slice(2).toUpperCase());return}show(['home','watch','port','track'].includes(h)?h:'home');scrollTo(0,0)}
+  hideTip();if(v==='home')renderHome();else if(v==='watch')renderWatch();else if(v==='port')renderPort();else if(v==='track')renderTrack();else if(v==='admin')renderAdmin()}
+function route(){const h=decodeURIComponent(location.hash.slice(1))||'home';if(h.startsWith('s-')){openStock(h.slice(2).toUpperCase());return}show(['home','watch','port','track','admin'].includes(h)?h:'home');scrollTo(0,0)}
 addEventListener('hashchange',route);
 const openSym=s=>{location.hash='s-'+encodeURIComponent(s)};
 function renderCurrent(){if(S.view==='home')renderHome();else if(S.view==='watch')renderWatch();else if(S.view==='port')renderPort();else if(S.view==='track')renderTrack();else if(S.view==='stock')updateLive()}
@@ -876,7 +883,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=21;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
+const APPV=22;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
   if(m&&+m[1]>APPV){let last=0;try{last=+sessionStorage.getItem('ss.reload')||0}catch(e){}if(Date.now()-last<6e4)return;try{sessionStorage.setItem('ss.reload',Date.now())}catch(e){}
     if('caches' in window){try{const c=await caches.open('signal-v1'),base=location.origin+location.pathname.replace(/index\.html$/,'');await c.put(new Request(base+'index.html'),new Response(t,{headers:{'content-type':'text/html'}}));const sc=await fetch('score.js?v='+Date.now(),{cache:'no-store'});if(sc.ok)await c.put(new Request(base+'score.js'),sc)}catch(e){}}
     location.reload()}}catch(e){}}
@@ -978,7 +985,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
 // ---------- accounts and cloud sync (Supabase) ----------
 const CFG=window.SIGNAL_CONFIG||{};
 const SYNC=['ss.list','ss.port','ss.dcf2','ss.phist','ss.theme','ss.prange','ss.prr','ss.prm','ss.cur','ss.ntfy','ss.key','ss.td'];
-let sb=null,user=null,syncTimer=null,recovering=false;
+let sb=null,user=null,syncTimer=null,recovering=false,isAdmin=false;
 const acctOn=()=>!!(CFG.supabaseUrl&&CFG.supabaseKey);
 const acctMsg=t=>{const m=$('#acctMsg');if(m)m.textContent=t};
 function acctPrompt(){if(!acctOn()||user||store.get('ss.noacct',false))return '';
@@ -1001,7 +1008,7 @@ async function pull(){if(!sb||!user)return;
   if(dirty)await pushNow()}
 function acctRender(){const box=$('#acct');if(!box)return;box.hidden=!acctOn();if(!acctOn())return;const b=$('#acctBody');
   if(recovering){b.innerHTML=`<p class="muted" style="margin:0 0 8px">Choose a new password.</p><div class="row"><div style="flex:1 1 220px"><input type="password" id="acNew" placeholder="New password (8+ characters)" autocomplete="new-password"></div><button class="pri" id="acSetPw">Save password</button></div>`;return}
-  if(user){const t=store.get('ss.syncT','');b.innerHTML=`<div class="row" style="justify-content:space-between"><div><b>${esc(user.email)}</b><div class="muted">${t?'Saved to your account '+esc(new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):'Saving…'}</div></div><button id="acOut">Sign out</button></div>`;return}
+  if(user){const t=store.get('ss.syncT','');b.innerHTML=`<div class="row" style="justify-content:space-between"><div><b>${esc(user.email)}</b><div class="muted">${t?'Saved to your account '+esc(new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):'Saving…'}</div></div><div class="row">${isAdmin?'<a href="#admin" id="acctAdmin"><button class="pri" tabindex="-1">Admin</button></a>':''}<button id="acOut">Sign out</button></div></div>`;return}
   b.innerHTML=`<p class="muted" style="margin:0 0 8px">Sign in to save your portfolio, watchlist, settings and keys online and use them on any device.</p>
     <div class="stack-g" style="max-width:420px"><input type="text" id="acEmail" placeholder="you@example.com" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" aria-label="Email"><input type="password" id="acPw" placeholder="Password (8+ characters)" autocomplete="current-password" aria-label="Password">
     <div class="row"><button class="pri" id="acIn">Log in</button><button id="acUp">Create account</button><button class="ghost" id="acForgot">Forgot password?</button></div></div>`}
@@ -1012,8 +1019,8 @@ async function acctInit(){if(!acctOn())return;acctRender();
     if(ev==='PASSWORD_RECOVERY'){recovering=true;$('#keybox').classList.add('on');scrollTo(0,0)}
     if(/access_token|error_description/.test(location.hash))history.replaceState(null,'',location.pathname+'#home');
     acctRender();if(S.view==='home')renderHome();
-    if(user&&user.id!==was&&!recovering)pull()});
-  const {data}=await sb.auth.getSession();user=data&&data.session&&data.session.user||null;acctRender();if(user)pull()}
+    if(user&&user.id!==was&&!recovering){pull();checkAdmin()}if(!user){isAdmin=false;if(S.view==='admin')location.hash='home'}});
+  const {data}=await sb.auth.getSession();user=data&&data.session&&data.session.user||null;acctRender();if(user){pull();checkAdmin()}}
 document.addEventListener('click',async e=>{const id=e.target.id;if(!/^ac|^acct/.test(id))return;
   if(id==='acctGo'){$('#keybox').classList.add('on');acctRender();scrollTo(0,0);const em=$('#acEmail');if(em)em.focus();return}
   if(id==='acctLater'){store.set('ss.noacct',true);renderHome();return}
@@ -1030,6 +1037,36 @@ document.addEventListener('click',async e=>{const id=e.target.id;if(!/^ac|^acct/
   if(id==='acSetPw'){const np=$('#acNew').value;if(!np||np.length<8){acctMsg('Use at least 8 characters.');return}const r=await sb.auth.updateUser({password:np});if(r.error){acctMsg(r.error.message);return}recovering=false;acctMsg('Password changed.');acctRender();pull();return}
   if(id==='acOut'){if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='Tap again: this also clears data from this device';return}
     await pushNow();await sb.auth.signOut();for(const k of [...SYNC,'ss.syncT','ss.dirty','ss.phist'])try{localStorage.removeItem(k)}catch(x){}location.reload()}});
+
+// ---------- admin ----------
+let ADM={rows:null,q:'',err:''};
+async function checkAdmin(){if(!sb||!user)return;const {data}=await sb.rpc('is_admin');isAdmin=data===true;acctRender();if(S.view==='admin')renderAdmin()}
+async function loadAdmin(){if(!sb||!isAdmin)return;const {data,error}=await sb.rpc('admin_list_users');ADM.err=error?error.message:'';ADM.rows=error?[]:data;renderAdmin()}
+const dt=t=>t?new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'never';
+function renderAdmin(){const el=$('#v-admin');$('#keybox').classList.remove('on');if(el.contains(document.activeElement)&&document.activeElement.matches('input'))return;
+  if(!acctOn()||!user||!isAdmin){el.innerHTML=`<div class="card empty">${!user?'Log in with your admin account in ⚙ settings.':'This page is only for the admin.'}</div>`;return}
+  if(!ADM.rows){el.innerHTML='<div class="card empty">Loading accounts…</div>';loadAdmin();return}
+  const R=ADM.rows,now=Date.now(),wk=7*864e5,q=ADM.q.toLowerCase(),list=R.filter(u=>!q||(u.email||'').toLowerCase().includes(q));
+  const st=[['Accounts',R.length],['New this week',R.filter(u=>now-Date.parse(u.created_at)<wk).length],['Active this week',R.filter(u=>u.last_sign_in_at&&now-Date.parse(u.last_sign_in_at)<wk||u.saved_at&&now-Date.parse(u.saved_at)<wk).length],['Not confirmed',R.filter(u=>!u.confirmed).length]];
+  el.innerHTML=`<div class="stack-g"><div class="card"><div class="head"><h2>Admin</h2><button id="admRefresh">Refresh</button></div>${ADM.err?`<p class="dn">${esc(ADM.err)}</p>`:''}
+    <div class="stats" style="margin-top:12px">${st.map(([l,n])=>`<div><span>${l}</span><b>${n}</b></div>`).join('')}</div></div>
+  <div class="card"><div class="head"><h3>Accounts</h3><span class="pill">${list.length} shown</span></div>
+    <input type="search" id="admQ" placeholder="Search by email" value="${esc(ADM.q)}" aria-label="Search accounts" style="margin-bottom:6px">
+    <div>${list.map(u=>`<div class="urow"><div><b style="word-break:break-all">${esc(u.email||'(no email)')}</b>${u.is_admin?'<span class="tag ok">Admin</span>':''}${u.banned?'<span class="tag bad">Blocked</span>':''}${u.confirmed?'':'<span class="tag">Not confirmed</span>'}</div>
+      <div class="muted">Joined ${esc(dt(u.created_at))} · last sign-in ${esc(dt(u.last_sign_in_at))} · ${u.holdings} holding${u.holdings===1?'':'s'}, ${u.watchlist} on watchlist${u.saved_at?' · saved '+esc(dt(u.saved_at)):''}</div>
+      ${u.id===user.id?'':`<div class="acts"><button data-adm="reset" data-u="${esc(u.id)}" data-e="${esc(u.email||'')}">Send password reset</button><button data-adm="${u.banned?'unban':'ban'}" data-u="${esc(u.id)}">${u.banned?'Unblock':'Block'}</button><button data-adm="clear" data-u="${esc(u.id)}">Clear saved data</button><button data-adm="delete" data-u="${esc(u.id)}" style="color:var(--sell)">Delete account</button></div>`}</div>`).join('')||'<p class="muted">No accounts match.</p>'}</div>
+    <p class="note">Blocked accounts can’t sign in. Deleting removes the account and everything it saved, and can’t be undone.</p></div></div>`}
+document.addEventListener('input',e=>{if(e.target.id!=='admQ')return;ADM.q=e.target.value;const pos=e.target.selectionStart;e.target.blur();renderAdmin();const i=$('#admQ');if(i){i.focus();i.setSelectionRange(pos,pos)}});
+document.addEventListener('click',async e=>{if(e.target.id==='admRefresh'){ADM.rows=null;renderAdmin();return}
+  const b=e.target.closest('[data-adm]');if(!b||!sb)return;const act=b.dataset.adm,id=b.dataset.u;
+  if(['delete','clear','ban'].includes(act)&&b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to confirm';return}
+  b.disabled=true;let r;
+  if(act==='reset'){r=await sb.auth.resetPasswordForEmail(b.dataset.e,{redirectTo:location.origin+location.pathname});b.textContent=r.error?'Failed':'Reset email sent';return}
+  if(act==='delete')r=await sb.rpc('admin_delete_user',{target:id});
+  if(act==='ban'||act==='unban')r=await sb.rpc('admin_set_banned',{target:id,ban:act==='ban'});
+  if(act==='clear')r=await sb.rpc('admin_clear_data',{target:id});
+  if(r&&r.error){ADM.err=r.error.message;renderAdmin();return}
+  ADM.rows=null;renderAdmin()});
 acctInit();
 if(!S.key)$('#keybox').classList.add('on');
 stamp();loadAll();
