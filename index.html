@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://finnhub.io wss://ws.finnhub.io https://raw.githubusercontent.com https://api.twelvedata.com https://api.frankfurter.app https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'; manifest-src 'self'">
 <title>Stock Signal</title>
 <script>try{const t=JSON.parse(localStorage.getItem("ss.theme")||"\"auto\"");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -258,13 +259,14 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 28.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 30.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="score.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
+const safeUrl=u=>/^https?:\/\//i.test(String(u||''))?String(u):'#';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>(typeof v==='number'&&isFinite(v))?v:null;
 const f=(v,d=1)=>num(v)===null?'—':v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -451,7 +453,7 @@ function renderExtras(){
   if(!d.ern)ea.innerHTML=wait;else{const n=d.ern.next,days=n?Math.ceil((new Date(n.date)-new Date(ymd(new Date())))/864e5):null;
     ea.innerHTML=(n?`<div class="next"><span class="muted">Next report</span><span class="big">${esc(new Date(n.date).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}))}</span><span>${days===0?'today':'in '+days+' day'+(days===1?'':'s')}${n.hour==='bmo'?', before the market opens':n.hour==='amc'?', after the market closes':''}${n.epsEstimate!=null?' · EPS estimate $'+esc(f(n.epsEstimate,2)):''}</span></div>`:'<p class="muted">No report date announced in the next five months.</p>')
     +(d.ern.past.length?`<div class="chips">${d.ern.past.map(x=>{const b=num(x.actual)!==null&&num(x.estimate)!==null?x.actual>=x.estimate:null;return `<div class="chip ${b===true?'beat':b===false?'miss':''}"><span class="muted">${esc(x.period||'')}</span><b class="${b?'up':b===false?'dn':''}">${b===true?'Beat':b===false?'Missed':'—'}</b>$${esc(f(x.actual,2))} vs $${esc(f(x.estimate,2))}</div>`}).join('')}</div><p class="note">Actual EPS vs analysts’ estimate for the last four quarters.</p>`:'')}
-  if(!d.news)nw.innerHTML=wait;else nw.innerHTML=d.news.length?`<ul class="news">${d.news.map(x=>`<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.headline)}</a><div class="muted">${esc(x.source||'')} · ${esc(ago(x.datetime))}</div></li>`).join('')}</ul>`:'<p class="muted">No news in the last week.</p>';
+  if(!d.news)nw.innerHTML=wait;else nw.innerHTML=d.news.length?`<ul class="news">${d.news.map(x=>`<li><a href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer">${esc(x.headline)}</a><div class="muted">${esc(x.source||'')} · ${esc(ago(x.datetime))}</div></li>`).join('')}</ul>`:'<p class="muted">No news in the last week.</p>';
 }
 let ro;
 function drawChart(){
@@ -495,7 +497,12 @@ addEventListener('resize',hideTip);
 const UNI=SignalScore.UNI,NAMES=SignalScore.NAMES;
 
 let KEYS=[];
-const S={key:store.get('ss.key',''),list:store.get('ss.list',['MU','NVDA','AAPL','SPCX','ANT']),port:store.get('ss.port',[]),sel:null,data:{},dcf:store.get('ss.dcf2',{}),err:'',chart:'pe',view:'home',scan:store.get('ss.scan',{}),edit:null,prefill:''};
+const TICK=/^[A-Z0-9][A-Z0-9.\-]{0,11}$/;
+// saved data can come from a backup or another device: keep only well-formed entries so a bad file can't break the app
+const cleanList=v=>Array.isArray(v)?[...new Set(v.filter(x=>typeof x==='string'&&TICK.test(x)))].slice(0,500):['MU','NVDA','AAPL'];
+const cleanPort=v=>Array.isArray(v)?v.filter(h=>h&&typeof h==='object'&&typeof h.s==='string'&&TICK.test(h.s)&&num(h.sh)>0&&num(h.px)>=0).map(h=>({...h,n:typeof h.n==='string'?h.n.slice(0,120):undefined})).slice(0,500):[];
+const cleanObj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
+const S={key:String(store.get('ss.key','')||'').replace(/[^A-Za-z0-9]/g,''),list:cleanList(store.get('ss.list',['MU','NVDA','AAPL','SPCX','ANT'])),port:cleanPort(store.get('ss.port',[])),sel:null,data:{},dcf:cleanObj(store.get('ss.dcf2',{})),err:'',chart:'pe',view:'home',scan:cleanObj(store.get('ss.scan',{})),edit:null,prefill:''};
 try{const qk=new URLSearchParams(location.search).get('key');if(qk){S.key=qk.replace(/[^A-Za-z0-9]/g,'');store.set('ss.key',S.key);history.replaceState(null,'',location.pathname+location.hash)}}catch(e){}
 const live=()=>!!S.key;
 if(S.port.some(h=>!h.a)){for(const h of S.port)if(!h.a)h.a=Date.now();store.set('ss.port',S.port)}
@@ -603,7 +610,7 @@ function renderWatch(){
 
 // ---------- portfolio value history ----------
 function recordP(){if(!S.port.length)return;const ps=portStats();if(!ps.rows.every(r=>r.v!=null))return;
-  const H=store.get('ss.phist',[]),now=Date.now(),pt={t:now,v:+ps.val.toFixed(2),inv:+ps.cost.toFixed(2)},l=H[H.length-1];
+  const H0=store.get('ss.phist',[]),H=Array.isArray(H0)?H0.filter(x=>x&&num(x.t)&&num(x.v)!==null):[],now=Date.now(),pt={t:now,v:+ps.val.toFixed(2),inv:+ps.cost.toFixed(2)},l=H[H.length-1];
   if(l&&now-l.t<18e5)H[H.length-1]=pt;else H.push(pt);
   const cut=now-2*864e5,out=[];const seen={};
   for(let i=H.length-1;i>=0;i--){const x=H[i];if(x.t>=cut){out.push(x);continue}const d=new Date(x.t).toDateString();if(!seen[d]){seen[d]=1;out.push(x)}}
@@ -613,7 +620,7 @@ function pHist(){const pts=[];
     for(const d of [...dates].sort()){const t=+new Date(d+'T19:30:00Z');let v=0,inv=0,n=0,bad=false;
       for(const h of S.port){if((h.a||0)>t+4*36e5)continue;const p=S.pf[h.s],k=p?p.d.indexOf(d):-1,c=k>=0?p.c[k]:null;if(c==null){bad=true;break}v+=c*h.sh;inv+=h.px*h.sh;n++}
       if(!bad&&n)pts.push({t,v,inv})}}
-  for(const x of store.get('ss.phist',[]))pts.push(x);
+  {const H0=store.get('ss.phist',[]);if(Array.isArray(H0))for(const x of H0)if(x&&num(x.t)&&num(x.v)!==null)pts.push(x)}
   const ps=portStats();if(ps.rows.length&&ps.rows.every(r=>r.v!=null))pts.push({t:Date.now(),v:ps.val,inv:ps.cost});
   pts.sort((a,b)=>a.t-b.t);const out=[];for(const p of pts){const l=out[out.length-1];if(l&&Math.abs(l.t-p.t)<6e5)out[out.length-1]=p;else out.push(p)}return out}
 const RANGES=[['1W',7],['1M',30],['3M',91],['ALL',1e5]];
@@ -699,7 +706,7 @@ function renderPort(){
 function aboutHTML(sym,d){const a=S.about&&S.about[sym],inc=S.income&&S.income[sym];if(!a&&!inc)return '';
   return `<section class="blk"><h3>What ${esc((S.mk&&S.mk.stocks[sym]&&S.mk.stocks[sym].name)||d.name||sym)} does</h3>${a?`<p style="margin:0 0 8px">${esc(a.d)}</p>`:''}
   ${inc?`<p style="margin:0"><b>Main income:</b> ${esc(inc)}</p>`:a&&a.sub?`<p style="margin:0"><b>Business type:</b> ${esc(a.sub)}${d.ind?' ('+esc(d.ind)+')':''}</p>`:''}
-  ${a&&a.u?`<p class="note">Description from <a href="${esc(a.u)}" target="_blank" rel="noopener">Wikipedia</a>.</p>`:''}</section>`}
+  ${a&&a.u?`<p class="note">Description from <a href="${esc(safeUrl(a.u))}" target="_blank" rel="noopener noreferrer">Wikipedia</a>.</p>`:''}</section>`}
 
 // ---------- industry share pie ----------
 const PIE=['#2563eb','#00a86b','#f59e0b','#8b5cf6','#06b6d4','#ec4899','#9ca3af'];
@@ -753,8 +760,8 @@ function sugPlans(ps){
       if(h.sc!=null&&h.sc<=3.5)cash+=sell(h.s,h.v,`Sell-rated (${f(h.sc,1)}/10)`);
       else if(h.v/V>0.25)cash+=sell(h.s,h.v-0.2*V,`${f(h.v/V*100,0)}% of your money is in one stock; trim to 20%`);
       else if(h.sc!=null&&h.sc<5)cash+=sell(h.s,h.v*0.5,`Weak score (${f(h.sc,1)}/10); sell half`)}
-    const picks=buys.filter(s=>(w[s]||0)<0.1*V).slice(0,3);
-    for(const s of picks){const amt=Math.min(cash/(picks.length||1)*1,Math.max(0,0.15*V-(w[s]||0)));if(amt>=1){buy(s,amt,`Buy-rated (${f(scOf(s),1)}/10), spreading money across several stocks`);cash-=amt}}
+    const picks=buys.filter(s=>(w[s]||0)<0.1*V).slice(0,3),each=cash/(picks.length||1);
+    for(const s of picks){const amt=Math.min(each,Math.max(0,0.15*V-(w[s]||0)));if(amt>=1){buy(s,amt,`Buy-rated (${f(scOf(s),1)}/10), spreading money across several stocks`);cash-=amt}}
     if(cash>=1)buy(fund,cash,'The rest goes into the S&P 500 for safety')});
   const low=plan((w,sell,buy)=>{let cash=0,kept=0;
     const ind=H.filter(h=>!h.idx).sort((a,b)=>(b.sc??0)-(a.sc??0));
@@ -899,8 +906,9 @@ function drawPaper(){const s=$('#pchart');if(pro)pro.disconnect();if(!s||!S.pape
 document.addEventListener('click',async e=>{if(e.target.id!=='paperReset')return;if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='Tap again to confirm';return}S.paper=null;store.set('ss.paper',null);e.target.textContent='Starting…';await paperTick();renderTrack()});
 
 // ---------- share price chart: history from Twelve Data, live ticks from Finnhub ----------
-S.tdKey=store.get('ss.td','');S.pr={range:store.get('ss.prr','1M'),mode:store.get('ss.prm','line')};
+S.tdKey=String(store.get('ss.td','')||'').replace(/[^A-Za-z0-9]/g,'');S.pr={range:store.get('ss.prr','1M'),mode:store.get('ss.prm','line')==='candle'?'candle':'line'};
 const PRANGES={'1D':{i:'5min',n:160,lbl:'today'},'1W':{i:'30min',n:70,lbl:'past week'},'1M':{i:'1day',n:23,lbl:'past month'},'3M':{i:'1day',n:66,lbl:'past 3 months'},'1Y':{i:'1day',n:253,lbl:'past year'},'5Y':{i:'1week',n:262,lbl:'past 5 years'}};
+if(!PRANGES[S.pr.range])S.pr.range='1M';
 const pcache={};let PX={sym:null,range:null,v:null},pxro,pxT=0;
 async function tdSeries(sym,r){const k=sym+'|'+r,c=pcache[k],P=PRANGES[r],intr=/min/.test(P.i);
   if(c&&Date.now()-c.t<(intr?3e5:36e5))return c.v;
@@ -975,7 +983,7 @@ function softRender(){const a=document.activeElement;if(a&&a.closest&&a.closest(
 function show(v){S.view=v;if(v!=='stock')wsClose();for(const x of ['home','watch','port','track','admin','stock'])$('#v-'+x).hidden=x!==v;
   for(const a of document.querySelectorAll('.nav a'))if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   hideTip();if(v==='home')renderHome();else if(v==='watch')renderWatch();else if(v==='port')renderPort();else if(v==='track')renderTrack();else if(v==='admin')renderAdmin()}
-function route(){const h=decodeURIComponent(location.hash.slice(1))||'home';if(h.startsWith('s-')){openStock(h.slice(2).toUpperCase());return}show(['home','watch','port','track','admin'].includes(h)?h:'home');scrollTo(0,0)}
+function route(){let h='home';try{h=decodeURIComponent(location.hash.slice(1))||'home'}catch(e){}if(h.startsWith('s-')){const sym=h.slice(2).toUpperCase();if(/^[A-Z0-9][A-Z0-9.\-]{0,11}$/.test(sym)){openStock(sym);return}h='home'}show(['home','watch','port','track','admin'].includes(h)?h:'home');scrollTo(0,0)}
 addEventListener('hashchange',route);
 const openSym=s=>{location.hash='s-'+encodeURIComponent(s)};
 function renderCurrent(){if(S.view==='home')renderHome();else if(S.view==='watch')renderWatch();else if(S.view==='port')renderPort();else if(S.view==='track')renderTrack();else if(S.view==='stock')updateLive()}
@@ -1005,7 +1013,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=28;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
+const APPV=30;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
   if(m&&+m[1]>APPV){let last=0;try{last=+sessionStorage.getItem('ss.reload')||0}catch(e){}if(Date.now()-last<6e4)return;try{sessionStorage.setItem('ss.reload',Date.now())}catch(e){}
     if('caches' in window){try{const c=await caches.open('signal-v1'),base=location.origin+location.pathname.replace(/index\.html$/,'');await c.put(new Request(base+'index.html'),new Response(t,{headers:{'content-type':'text/html'}}));const sc=await fetch('score.js?v='+Date.now(),{cache:'no-store'});if(sc.ok)await c.put(new Request(base+'score.js'),sc)}catch(e){}}
     location.reload()}}catch(e){}}
@@ -1118,16 +1126,17 @@ function acctPrompt(){if(!acctOn()||user||store.get('ss.noacct',false))return ''
 function loadSb(){return new Promise((res,rej)=>{if(window.supabase)return res();const el=document.createElement('script');el.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';el.onload=res;el.onerror=()=>rej(new Error('Couldn’t load the account service. Check your connection.'));document.head.appendChild(el)})}
 function localPack(){const d={};for(const k of SYNC){try{const v=localStorage.getItem(k);if(v!=null)d[k]=JSON.parse(v)}catch(e){}}return d}
 async function pushNow(){if(!sb||!user)return;const t=new Date().toISOString();
-  const {error}=await sb.from('user_data').upsert({user_id:user.id,data:localPack(),updated_at:t});
+  const {data:row,error}=await sb.from('user_data').upsert({user_id:user.id,data:localPack(),updated_at:t}).select('updated_at').maybeSingle();
   if(error){acctMsg('Couldn’t save to your account: '+error.message);return}
-  try{localStorage.setItem('ss.syncT',JSON.stringify(t));localStorage.removeItem('ss.dirty')}catch(e){}acctRender()}
+  try{localStorage.setItem('ss.syncT',JSON.stringify((row&&row.updated_at)||t));localStorage.removeItem('ss.dirty')}catch(e){}acctRender()}
+const tms=v=>{const x=Date.parse(v||'');return isFinite(x)?x:0};
 window.__sigSync=k=>{if(!SYNC.includes(k))return;try{localStorage.setItem('ss.dirty','1')}catch(e){}if(!user)return;clearTimeout(syncTimer);syncTimer=setTimeout(pushNow,1500)};
 async function pull(){if(!sb||!user)return;
   const {data,error}=await sb.from('user_data').select('data,updated_at').eq('user_id',user.id).maybeSingle();
   if(error){acctMsg('Couldn’t load your account: '+error.message);return}
   const localT=store.get('ss.syncT',''),dirty=localStorage.getItem('ss.dirty')==='1';
-  if(!data||(dirty&&localT&&data.updated_at<=localT)||(dirty&&!localT&&!data)){await pushNow();return}
-  if(!localT||data.updated_at>localT){for(const k of SYNC){try{if(k in data.data)localStorage.setItem(k,JSON.stringify(data.data[k]));else localStorage.removeItem(k)}catch(e){}}
+  if(!data||(dirty&&localT&&tms(data.updated_at)<=tms(localT))){await pushNow();return}
+  if(!localT||tms(data.updated_at)>tms(localT)){for(const k of SYNC){try{if(k in data.data)localStorage.setItem(k,JSON.stringify(data.data[k]));else localStorage.removeItem(k)}catch(e){}}
     try{localStorage.setItem('ss.syncT',JSON.stringify(data.updated_at));localStorage.removeItem('ss.dirty')}catch(e){}
     location.reload();return}
   if(dirty)await pushNow()}

@@ -39,6 +39,7 @@ jobs:
           git config user.name "stock-signal-bot"
           git config user.email "stock-signal-bot@users.noreply.github.com"
           git add -A data
-          git diff --cached --quiet || git commit -m "Daily data $(date -u +%F)"
-          git pull --rebase --autostash
-          git push
+          git diff --cached --quiet && exit 0
+          git commit -m "Daily data $(date -u +%F)"
+          for i in 1 2 3 4 5; do git pull --rebase --autostash && git push && exit 0; sleep $((i*10)); done
+          exit 1
