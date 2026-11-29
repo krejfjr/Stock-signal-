@@ -258,7 +258,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 26.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 27.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="score.js"></script>
@@ -280,7 +280,7 @@ peind:['P/E vs industry','This company’s P/E divided by the median P/E of its 
  peak:['Peak-earnings check','Compares today’s profit margin with the company’s usual margin. Chipmakers, carmakers and miners go through boom and bust cycles.','When margins are far above normal, profits may be near a peak and likely to fall, which makes the P/E look cheaper than it really is. This is the classic “value trap”.'],
  mom13:['3-month trend','How much the share price has moved over the last 13 weeks.',''],
  dd:['Below 52-week high','How far the price has fallen from its highest point in the past year.','A big drop can be a bargain, or a warning the market knows something. Combine with the other indicators.'],
- score:['Score out of 10','Up to 15 indicators in five groups: value 30%, growth 20%, quality 20%, safety 10% and trend 20%. Most compare the stock with about 100 big US companies and with its own industry, so a P/E of 25 is judged differently for software than for a bank. 6.5 or more is Buy, 3.5 or less is Sell.','Banks and insurers use price/book instead of cash-flow and debt measures. Scores with missing data are pulled towards 5, and scores are averaged over 3 days so one noisy day can’t flip the verdict.'],
+ score:['Score out of 10','Up to 15 indicators in five groups: value 30%, growth 20%, quality 20%, safety 10% and trend 20%. Most compare the stock with the roughly 1,000 companies the app tracks and with its own industry, so a P/E of 25 is judged differently for software than for a bank. 6.5 or more is Buy, 3.5 or less is Sell.','Banks and insurers use price/book instead of cash-flow and debt measures. Scores with missing data are pulled towards 5, and scores are averaged over 3 days so one noisy day can’t flip the verdict.'],
  pe:['P/E (price-to-earnings)','Share price ÷ earnings per share. How many years of today’s profit you pay for each share.','Under 15 is cheap, 15–25 is about average, over 25 is expensive, unless profits are growing fast.'],
  eps:['EPS (earnings per share)','Net profit ÷ number of shares. The profit belonging to each share.','Its size means nothing on its own. What matters is whether it grows over time.'],
  epsg:['EPS growth','How fast earnings per share have grown each year, usually over the last five years.','Steady growth of 10% or more a year is a strong sign.'],
@@ -308,6 +308,8 @@ peind:['P/E vs industry','This company’s P/E divided by the median P/E of its 
  action:['Buy more, hold, trim or sell','Each holding gets an action from simple rules: Sell if the score is 3.5 or less; Trim if one stock is over 30% of your money or trades well above fair value; Take profit if you are up 50%+ and the score has weakened; Buy more if the score is 6.5+ and the price is below fair value; otherwise Hold.','Fair value comes from the DCF on each stock’s page. Buy below is 15% under it, sell above is 20% over it.'],
  track:['Track record','Every week the app saves its Top 10 buys and Top 10 sells with their prices, plus analysts’ 10 favourite stocks and the S&P 500. Later it checks how each group has done since.','If the score works, its buys should beat the S&P 500 and analysts’ picks, and its sells should do worst. Returns are equal-weighted price changes without dividends.'],
  pro:['Signal Pro','A third pretend $1,000 account with stricter rules. It holds up to 8 Buy-rated stocks, puts more money into higher scores (never more than 20% in one stock) and checks prices every 30 minutes while the US market is open. It sells a stock if it falls 8% below what it paid (stop-loss), falls 12% from its highest price since buying (trailing stop), or its score drops below 5. A stock it sold isn\'t bought back until the next daily scan. Empty spots are filled with the best Buy stocks it doesn\'t own.','It\'s compared with $1,000 put into the S&P 500 on the day Signal Pro started. No trading fees are included.'],
+ share:['Who leads the industry','Each slice is a company’s share of the total yearly revenue of all the companies in the same industry that the app tracks (about 1,000 large companies listed in the US). Revenue is worked out from market value ÷ price-to-sales. Private companies and companies listed only outside the US aren’t included, so the real market shares can be lower.','Market value share is how much of the industry’s combined stock-market value each company makes up.'],
+ sugg:['Ways to change your portfolio','Three example plans built from your holdings, their scores, how much of your money is in each, how much each stock tends to move with the market (beta), and the app’s top Buy stocks. Higher risk puts more money into fewer high-scoring stocks; lower risk moves money into an S&P 500 fund so no single company can hurt you much.','These are rules of thumb to help you think, not financial advice. Check the trades yourself before doing anything in Trading 212.'],
  paper:['Practice accounts','Two pretend accounts that each started with $1,000 on the same day. The Signal account buys the 5 highest-scoring stocks, sells any holding whose score falls to Sell (3.5 or below), and spends the cash on the next best Buy. The S&P 500 account puts everything into SPY and never trades.','Trades happen at most once a day, when the app is open and the market scan is fresh. No trading fees are included.'],
  pb:['Price / book (P/B)','Share price ÷ the company’s net assets per share. Used for banks and insurers instead of cash-flow measures.','Lower is cheaper; banks often trade around 1–2×.'],
  eq:['Earnings quality','Free cash flow ÷ net profit. Checks that reported profit turns into real cash.','Around 1× or more is healthy; well below 1× can mean profits are flattered by accounting.'],
@@ -398,12 +400,14 @@ function renderDetail(){
   el.innerHTML=`<div class="hero"><div><div class="co" style="margin-bottom:6px">${logo(sym,48)}<div><div class="muted">${esc(sym)}</div><h2>${esc(d.name)}</h2></div></div><div class="big" id="hp" style="margin-top:8px">—</div><div id="hc"></div></div>
     <div class="gauge"><div class="row" style="justify-content:space-between"><span class="muted" style="display:flex;gap:6px;align-items:center">Score ${ib('score')}</span><span class="badge" id="hv"></span></div>
     <div class="big" id="sc">—</div><div class="scale"><i id="mk" style="left:50%"></i></div><div class="ticks"><span>0 Sell</span><span>3.5</span><span>Hold</span><span>6.5</span><span>Buy 10</span></div><div class="note" id="scn"></div></div></div>
+  ${aboutHTML(sym,d)}
   <section><div class="pxh"><div class="tabs" id="pxr" style="margin:0">${Object.keys(PRANGES).map(k=>`<button data-px="${k}" aria-pressed="${S.pr.range===k}">${k}</button>`).join('')}</div><div class="tabs" id="pxm" style="margin:0"><button data-pm="line" aria-pressed="${S.pr.mode==='line'}" aria-label="Line chart">Line</button><button data-pm="candle" aria-pressed="${S.pr.mode==='candle'}" aria-label="Candle chart">Candles</button></div></div>
   <div id="pxinfo"></div><div class="fig" style="min-height:280px"><svg id="pxchart" role="img" aria-label="Share price chart"></svg></div><p class="note" id="pxnote"></p></section>
   ${groups.map(([g,xs])=>`<div class="grp">${g}</div><div class="grid">${xs.map(([k,a,b])=>`<div><span>${a} ${ib(k)}</span><b>${esc(b)}</b></div>`).join('')}</div>`).join('')}
   <p class="note">Figures are TTM ${ib('ttm')} where they come from company reports.</p>
   <section class="blk"><h3>P/E over time ${ib('hist')}</h3><div class="tabs" id="ctabs">${[['pe','P/E'],['eps','EPS'],['margin','Net margin']].map(([k,l])=>`<button data-c="${k}" aria-pressed="${S.chart===k}">${l}</button>`).join('')}</div><div class="fig" id="fig"><svg id="chart" role="img" aria-label="History chart"></svg></div><p class="note" id="cnote"></p></section>
   <section class="blk"><h3>Industry comparison ${ib('peers')}</h3><div id="peers"></div></section>
+  ${shareHTML(sym,d)}
   <section class="blk"><h3>Earnings ${ib('earn')}</h3><div id="earn"></div></section>
   <section class="blk"><h3>Latest news</h3><div id="news"></div></section>
   <section class="blk"><h3>DCF calculator ${ib('dcf')}</h3><div class="calc">
@@ -413,7 +417,7 @@ function renderDetail(){
     <div class="out"><div class="muted">Value per share</div><div class="big" id="iv">—</div><div id="ivu" class="muted"></div><div id="bars" style="margin-top:14px"></div><p class="note" id="ivn"></p></div>
   </div></section>
   <section class="blk"><h3>How the score was worked out</h3><table class="stack"><thead><tr><th>Indicator</th><th>Value</th><th>Reading</th><th>Points</th></tr></thead><tbody id="sct"></tbody></table>
-  <details><summary>The scoring rules</summary><p class="muted">Each indicator gets −2 to +2 points; most come from how the stock ranks against about 100 big US companies and its own industry. Points are averaged within five groups, weighted Value 30%, Growth 20%, Quality 20%, Safety 10% and Trend 20%, then scaled to 0–10. Missing indicators are left out and the score is pulled towards 5 when fewer than 70% are available. The DCF uses automatic settings from each company’s growth and risk unless you change them.</p></details></section>${recH}`;
+  <details><summary>The scoring rules</summary><p class="muted">Each indicator gets −2 to +2 points; most come from how the stock ranks against the roughly 1,000 companies the app tracks and its own industry. Points are averaged within five groups, weighted Value 30%, Growth 20%, Quality 20%, Safety 10% and Trend 20%, then scaled to 0–10. Missing indicators are left out and the score is pulled towards 5 when fewer than 70% are available. The DCF uses automatic settings from each company’s growth and risk unless you change them.</p></details></section>${recH}`;
   updateLive();drawChart();renderExtras();loadPx();
 }
 function updateLive(){pxTick();
@@ -508,7 +512,7 @@ async function loadMarket(){if(!live())return false;const mk=await getJSON('mark
   for(const s in mk.stocks){const x=mk.stocks[s],o=S.data[s];if(o&&o.loaded&&!o.lite&&!o.fromMk)continue;
     S.data[s]={...x,hist:convH(x.hist),q:o&&o.q&&o.q.c&&!o.fromMk?o.q:x.q,lite:true,fromMk:true,loaded:mk.t,peers:o&&o.peers,ern:o&&o.ern,news:o&&o.news}}
   if(mk.spy&&mk.spy.c&&!S.spy)S.spy=mk.spy.c;
-  const [pp,tt,pr]=await Promise.all([getJSON('paper.json'),getJSON('track.json'),getJSON('pro.json')]);loadPfiles();if(pr&&pr.pos)S.pro=pr;
+  const [pp,tt,pr]=await Promise.all([getJSON('paper.json'),getJSON('track.json'),getJSON('pro.json')]);loadPfiles();if(pr&&pr.pos)S.pro=pr;getJSON('about.json').then(a=>{if(a){S.about=a;if(S.view==='stock')softRender()}});fetch('income.json').then(r=>r.ok?r.json():null).then(j=>{if(j){S.income=j;if(S.view==='stock')softRender()}}).catch(()=>{});
   if(pp&&pp.pos){S.paper=pp;S.srvPaper=true}if(Array.isArray(tt)){S.track=tt;S.srvTrack=true}
   S.srv=true;CTX=null;loadFx();return true}
 S.pf={};const pfName=s=>s.replace(/[^A-Z0-9.\-]/gi,'_');
@@ -685,9 +689,97 @@ function renderPort(){
     <div class="act"><span class="chipA ${ad.c}">${esc(ad.a)}</span><span class="muted">${esc(ad.w)}</span></div>${ad.lv?`<div class="lv">${esc(ad.lv)}</div>`:''}
     <div class="row" style="margin-top:8px;gap:6px"><button class="x" style="width:auto;padding:0 12px;border-radius:8px" data-edit="${r.i}">Edit</button><button class="x" style="width:auto;padding:0 12px;border-radius:8px" data-del="${r.i}">Remove</button></div></div>`}).join('')}
   <p class="note">Fair values come from each stock’s DCF settings; open a stock to adjust them. Actions are rules of thumb, not advice.${S.cur==='GBP'&&S.fx?` Values in pounds at today’s rate ($1 = £${f(S.fx,4)}); share prices stay in dollars.`:''}</p></div>
+  ${sugHTML(ps)}
   ${form}</div>`;;
   drawPort()
 }
+
+// ---------- company description ----------
+function aboutHTML(sym,d){const a=S.about&&S.about[sym],inc=S.income&&S.income[sym];if(!a&&!inc)return '';
+  return `<section class="blk"><h3>What ${esc((S.mk&&S.mk.stocks[sym]&&S.mk.stocks[sym].name)||d.name||sym)} does</h3>${a?`<p style="margin:0 0 8px">${esc(a.d)}</p>`:''}
+  ${inc?`<p style="margin:0"><b>Main income:</b> ${esc(inc)}</p>`:a&&a.sub?`<p style="margin:0"><b>Business type:</b> ${esc(a.sub)}${d.ind?' ('+esc(d.ind)+')':''}</p>`:''}
+  ${a&&a.u?`<p class="note">Description from <a href="${esc(a.u)}" target="_blank" rel="noopener">Wikipedia</a>.</p>`:''}</section>`}
+
+// ---------- industry share pie ----------
+const PIE=['#2563eb','#00a86b','#f59e0b','#8b5cf6','#06b6d4','#ec4899','#9ca3af'];
+function shareHTML(sym,d){
+  if(!S.mk||!d.ind)return '';
+  const rev=x=>x&&x.m&&x.m.mcap>0&&x.m.ps>0?x.m.mcap/x.m.ps:null;
+  const peers=Object.entries(S.mk.stocks).filter(([s,x])=>x.ind===d.ind&&rev(x)).map(([s,x])=>({s,n:x.name||s,r:rev(x),c:x.m.mcap}));
+  if(peers.length<2||!peers.find(p=>p.s===sym))return '';
+  const R=peers.reduce((t,p)=>t+p.r,0),C=peers.reduce((t,p)=>t+p.c,0);peers.sort((a,b)=>b.r-a.r);
+  let top=peers.slice(0,5);if(!top.find(p=>p.s===sym))top=[...peers.slice(0,4),peers.find(p=>p.s===sym)];
+  const rest=peers.filter(p=>!top.includes(p)),sl=[...top.map(p=>({...p,k:p.s})),...(rest.length?[{s:'Others',n:rest.length+' other compan'+(rest.length===1?'y':'ies'),r:rest.reduce((t,p)=>t+p.r,0),k:''}]:[])];
+  const me=peers.find(p=>p.s===sym),rank=peers.indexOf(me)+1,nm=me.n||d.name||sym;
+  let ang=-Math.PI/2;const cx=90,cy=90,ro=84,ri=48;
+  const arcs=sl.map((p,i)=>{const a=p.r/R*Math.PI*2,a0=ang,a1=ang+a;ang=a1;const hi=p.s===sym,o=hi?ro+5:ro,large=a>Math.PI?1:0;
+    const P=(r,t)=>`${(cx+r*Math.cos(t)).toFixed(2)},${(cy+r*Math.sin(t)).toFixed(2)}`;const col=p.k?PIE[i%6]:PIE[6];
+    if(a>=Math.PI*2-1e-6)return `<circle cx="${cx}" cy="${cy}" r="${(o+ri)/2}" fill="none" stroke="${col}" stroke-width="${o-ri}"/>`;
+    return `<path d="M${P(o,a0)} A${o},${o} 0 ${large} 1 ${P(o,a1)} L${P(ri,a1)} A${ri},${ri} 0 ${large} 0 ${P(ri,a0)}Z" fill="${col}" stroke="var(--bg)" stroke-width="1.5"${hi?'':' opacity="0.85"'}/>`}).join('');
+  const leg=sl.map((p,i)=>`<li${p.s===sym?' style="font-weight:700"':''}${p.k?` data-open="${esc(p.s)}" style="cursor:pointer${p.s===sym?';font-weight:700':''}"`:''}><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${p.k?PIE[i%6]:PIE[6]};margin-right:6px"></i>${esc(p.k?p.s:p.n)}${p.k?` <span class="muted">${esc(p.n)}</span>`:''}</span><span>${f(p.r/R*100,1)}%</span></li>`).join('');
+  return `<section class="blk"><h3>Who leads the industry ${ib('share')}</h3>
+  <p style="margin:0 0 10px">${esc(nm)} makes <b>${f(me.r/R*100,1)}%</b> of the yearly revenue of the ${peers.length} “${esc(d.ind)}” companies the app tracks, ranking <b>#${rank}</b>. It’s ${f(me.c/C*100,1)}% of their combined market value.</p>
+  <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center"><svg viewBox="0 0 180 180" width="180" height="180" role="img" aria-label="Share of industry revenue">${arcs}<text x="90" y="86" text-anchor="middle" font-size="20" font-weight="700" fill="var(--ink)">${f(me.r/R*100,0)}%</text><text x="90" y="104" text-anchor="middle" font-size="11" fill="var(--mut)">${esc(sym)}</text></svg>
+  <ul class="log" style="flex:1;min-width:200px;margin:0">${leg}</ul></div>
+  <p class="note">Industry total revenue about $${f(R/1e3,0)} billion a year. Only companies listed in the US are included.</p></section>`}
+
+// ---------- portfolio suggestions ----------
+const IDX=new Set(['SPY','VOO','IVV','SPLG','VUSA','VUAG','CSPX','IUSA','SXR8','SPXP','SPXL','SPX5']);
+S.sug=store.get('ss.sug','mid');
+function sugPlans(ps){
+  const V=ps.val;if(!V)return null;
+  const H=ps.rows.filter(r=>r.v>0).map(r=>{const sc=IDX.has(r.s)?null:score(r.s),d=S.data[r.s];return{s:r.s,v:r.v,c:r.c,idx:IDX.has(r.s),sc:sc&&sc.s!=null?sc.s:null,b:IDX.has(r.s)?1:(d&&d.m&&num(d.m.beta)!=null?Math.min(Math.max(d.m.beta,0.2),3):1)}});
+  const idxH=H.find(h=>h.idx),fund=idxH?idxH.s:'SPY',r=ranked(),buys=r.buys.map(x=>x.s).filter(s=>!IDX.has(s));
+  const bOf=s=>{const d=S.data[s];return d&&d.m&&num(d.m.beta)!=null?Math.min(Math.max(d.m.beta,0.2),3):1},scOf=s=>{const x=score(s);return x&&x.s!=null?x.s:null};
+  const stats=w=>{const st=Object.entries(w).filter(([s,v])=>v>0.5);const ind=st.filter(([s])=>!IDX.has(s)),iv=ind.reduce((t,[,v])=>t+v,0);
+    let ss=0,sw=0;for(const [s,v] of ind){const x=scOf(s);if(x!=null){ss+=x*v;sw+=v}}
+    return{n:ind.length,big:ind.length?Math.max(...ind.map(([,v])=>v))/V*100:0,ind:iv/V*100,sc:sw?ss/sw:null,beta:st.reduce((t,[s,v])=>t+(IDX.has(s)?1:bOf(s))*v,0)/V}};
+  const base={};H.forEach(h=>base[h.s]=h.v);
+  const plan=(build)=>{const w={...base},tr=[];
+    const sell=(s,amt,why)=>{amt=Math.min(amt,w[s]||0);if(amt<1)return 0;w[s]-=amt;tr.push({k:'Sell',s,amt,why});return amt};
+    const buy=(s,amt,why)=>{if(amt<1)return;w[s]=(w[s]||0)+amt;tr.push({k:'Buy',s,amt,why})};
+    build(w,sell,buy);
+    const m={};for(const t of tr){const key=t.k+t.s;if(m[key])m[key].amt+=t.amt;else m[key]={...t}}
+    return{tr:Object.values(m),after:stats(w)}};
+  const before=stats(base);
+  const high=plan((w,sell,buy)=>{let cash=0;
+    for(const h of H){if(h.idx)cash+=sell(h.s,h.v*0.5,'Move half of your index fund into your highest-scoring picks');else if(h.sc!=null&&h.sc<5)cash+=sell(h.s,h.v,`Score only ${f(h.sc,1)}/10`)}
+    const best=[...H.filter(h=>!h.idx&&h.sc!=null&&h.sc>=6.5).sort((a,b)=>b.sc-a.sc).map(h=>h.s),...buys].filter((s,i,a)=>a.indexOf(s)===i).slice(0,2);
+    if(!best.length){cash&&buy(fund,cash,'No Buy-rated stocks right now');return}
+    if(best.length===1)buy(best[0],cash,`Top score (${f(scOf(best[0]),1)}/10)`);else{buy(best[0],cash*0.6,`Top score (${f(scOf(best[0]),1)}/10)`);buy(best[1],cash*0.4,`Second-best score (${f(scOf(best[1]),1)}/10)`)}});
+  const mid=plan((w,sell,buy)=>{let cash=0;
+    for(const h of H){if(h.idx)continue;
+      if(h.sc!=null&&h.sc<=3.5)cash+=sell(h.s,h.v,`Sell-rated (${f(h.sc,1)}/10)`);
+      else if(h.v/V>0.25)cash+=sell(h.s,h.v-0.2*V,`${f(h.v/V*100,0)}% of your money is in one stock; trim to 20%`);
+      else if(h.sc!=null&&h.sc<5)cash+=sell(h.s,h.v*0.5,`Weak score (${f(h.sc,1)}/10); sell half`)}
+    const picks=buys.filter(s=>(w[s]||0)<0.1*V).slice(0,3);
+    for(const s of picks){const amt=Math.min(cash/(picks.length||1)*1,Math.max(0,0.15*V-(w[s]||0)));if(amt>=1){buy(s,amt,`Buy-rated (${f(scOf(s),1)}/10), spreading money across several stocks`);cash-=amt}}
+    if(cash>=1)buy(fund,cash,'The rest goes into the S&P 500 for safety')});
+  const low=plan((w,sell,buy)=>{let cash=0,kept=0;
+    const ind=H.filter(h=>!h.idx).sort((a,b)=>(b.sc??0)-(a.sc??0));
+    for(const h of ind){let keep=0;if(h.sc!=null&&h.sc>=5){keep=Math.min(h.v,0.1*V,Math.max(0,0.3*V-kept));kept+=keep}
+      if(h.v-keep>=1)cash+=sell(h.s,h.v-keep,keep>0?'Cut to 10% of your money so one company can’t hurt you much':(h.sc!=null&&h.sc<5?`Score ${f(h.sc,1)}/10`:'Keep individual stocks to about 30% of your money'))}
+    if(cash>=1)buy(fund,cash,'Spread across 500 companies')});
+  return{before,fund,hasFund:!!idxH,plans:{high,mid,low}}}
+function sugHTML(ps){
+  const P=sugPlans(ps);if(!P)return '';
+  const L={high:['Higher risk','Moves money out of your index fund and weak stocks into the two highest-scoring stocks. Bigger possible gains, bigger possible losses.'],mid:['Balanced','Drop weak stocks, cap big positions and spread money across several Buy-rated stocks.'],low:['Lower risk','Move most of your money into an S&P 500 fund and keep only small positions in your best stocks.']};
+  const k=P.plans[S.sug]?S.sug:'mid',pl=P.plans[k],a=pl.after,b=P.before;
+  const sh=(t)=>{const d=S.data[t.s],c=d&&d.q&&d.q.c;return c?` <span class="muted">(about ${f(t.amt/c,c>500?3:2)} shares)</span>`:''};
+  const tr=pl.tr.length?pl.tr.sort((x,y)=>x.k===y.k?y.amt-x.amt:x.k==='Sell'?-1:1).map(t=>`<li${IDX.has(t.s)?'':` data-open="${esc(t.s)}" style="cursor:pointer"`}><span><b class="${t.k==='Buy'?'up':'dn'}">${t.k}</b> ${esc(t.s)} ${pm(t.amt,0)}${sh(t)}<br><span class="muted" style="font-size:13px">${esc(t.why)}</span></span></li>`).join(''):'<li class="muted">Your portfolio already fits this plan.</li>';
+  const row=(l,x,y,fmt,good)=>{const ch=x!=null&&y!=null&&Math.abs(y-x)>0.05;return `<div><span>${l}</span><b>${x!=null?fmt(x):'—'}${ch?` → <span class="${(y>x)===good?'up':'dn'}">${fmt(y)}</span>`:''}</b></div>`};
+  return `<div class="card"><div class="head"><h3>Ways to change your portfolio ${ib('sugg')}</h3></div>
+  <div class="tabs" id="sugt">${['high','mid','low'].map(x=>`<button data-sug="${x}" aria-pressed="${x===k}">${L[x][0]}</button>`).join('')}</div>
+  <p class="muted" style="margin:8px 0">${L[k][1]}</p>
+  <ul class="log">${tr}</ul>
+  <div class="kv" style="margin-top:12px">
+    ${row('Average score of your stocks',b.sc,a.sc,v=>f(v,1)+'/10',true)}
+    ${row('Individual stocks',b.n,a.n,v=>f(v,0),true)}
+    ${row('Biggest single stock',b.big,a.big,v=>f(v,0)+'%',false)}
+    ${row('Money in individual stocks',b.ind,a.ind,v=>f(v,0)+'%',false)}
+    ${row('Moves vs the market (beta)',b.beta,a.beta,v=>f(v,2)+'×',false)}</div>
+  <p class="note">${P.hasFund?'':'“SPY” stands for any S&P 500 fund; on Trading 212 a UK-listed one such as VUSA or CSPX works the same way. '}Beta 1.2× means your money tends to rise or fall about 20% more than the market. Based on today’s scores; not financial advice.</p></div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-sug]');if(!b)return;S.sug=b.dataset.sug;store.set('ss.sug',S.sug);renderPort()});
 
 // ---------- track record ----------
 S.track=store.get('ss.track',[]);S.spy=null;
@@ -912,7 +1004,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=26;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
+const APPV=27;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
   if(m&&+m[1]>APPV){let last=0;try{last=+sessionStorage.getItem('ss.reload')||0}catch(e){}if(Date.now()-last<6e4)return;try{sessionStorage.setItem('ss.reload',Date.now())}catch(e){}
     if('caches' in window){try{const c=await caches.open('signal-v1'),base=location.origin+location.pathname.replace(/index\.html$/,'');await c.put(new Request(base+'index.html'),new Response(t,{headers:{'content-type':'text/html'}}));const sc=await fetch('score.js?v='+Date.now(),{cache:'no-store'});if(sc.ok)await c.put(new Request(base+'score.js'),sc)}catch(e){}}
     location.reload()}}catch(e){}}

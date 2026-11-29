@@ -41,24 +41,50 @@ const FOREIGN=[['TSM','Taiwan Semiconductor'],['ASML','ASML'],['NVO','Novo Nordi
   ['HMC','Honda'],['STLA','Stellantis'],['RACE','Ferrari'],['E','Eni'],['EQNR','Equinor'],['ERIC','Ericsson'],['NOK','Nokia'],['PHG','Philips'],['LOGI','Logitech'],['STM','STMicroelectronics'],
   ['UMC','United Microelectronics'],['ASX','ASE Technology'],['VALE','Vale'],['PBR','Petrobras'],['ITUB','Itaú Unibanco'],['BBD','Banco Bradesco'],['ABEV','Ambev'],['AMX','América Móvil'],
   ['FMX','FEMSA'],['CHKP','Check Point Software'],['CYBR','CyberArk'],['WIX','Wix.com'],['MNDY','monday.com'],['TEVA','Teva'],['GRAB','Grab'],['BNTX','BioNTech'],['MFC','Manulife'],['SLF','Sun Life']];
+const FTITLE={TSM:'TSMC',ASML:'ASML_Holding',NVO:'Novo_Nordisk',SAP:'SAP',AZN:'AstraZeneca',SHEL:'Shell_plc',TM:'Toyota',NVS:'Novartis',HSBC:'HSBC',UL:'Unilever',BHP:'BHP',
+  RIO:'Rio_Tinto',TTE:'TotalEnergies',BP:'BP',SONY:'Sony',BABA:'Alibaba_Group',PDD:'PDD_Holdings',JD:'JD.com',BIDU:'Baidu',NTES:'NetEase',TCOM:'Trip.com_Group',ARM:'Arm_Holdings',
+  SHOP:'Shopify',SPOT:'Spotify',MELI:'Mercado_Libre',SE:'Sea_Limited',NU:'Nubank',CPNG:'Coupang',INFY:'Infosys',HDB:'HDFC_Bank',IBN:'ICICI_Bank',RY:'Royal_Bank_of_Canada',
+  TD:'Toronto-Dominion_Bank',BMO:'Bank_of_Montreal',BNS:'Scotiabank',CM:'Canadian_Imperial_Bank_of_Commerce',ENB:'Enbridge',CNQ:'Canadian_Natural_Resources',SU:'Suncor_Energy',
+  CP:'Canadian_Pacific_Kansas_City',CNI:'Canadian_National_Railway',TRI:'Thomson_Reuters',BCS:'Barclays',LYG:'Lloyds_Banking_Group',UBS:'UBS',DEO:'Diageo',BUD:'AB_InBev',
+  BTI:'British_American_Tobacco',GSK:'GSK',SNY:'Sanofi',NGG:'National_Grid_plc',RELX:'RELX',ING:'ING_Group',SAN:'Banco_Santander',BBVA:'BBVA',MUFG:'Mitsubishi_UFJ_Financial_Group',
+  SMFG:'Sumitomo_Mitsui_Financial_Group',MFG:'Mizuho_Financial_Group',HMC:'Honda',STLA:'Stellantis',RACE:'Ferrari',E:'Eni',EQNR:'Equinor',ERIC:'Ericsson',NOK:'Nokia',PHG:'Philips',
+  LOGI:'Logitech',STM:'STMicroelectronics',UMC:'United_Microelectronics_Corporation',ASX:'ASE_Technology_Holding',VALE:'Vale_(company)',PBR:'Petrobras',ITUB:'Itaú_Unibanco',
+  BBD:'Banco_Bradesco',ABEV:'Ambev',AMX:'América_Movil',FMX:'FEMSA',CHKP:'Check_Point',CYBR:'CyberArk',WIX:'Wix.com',MNDY:'Monday.com',TEVA:'Teva_Pharmaceuticals',
+  GRAB:'Grab_Holdings',BNTX:'BioNTech',MFC:'Manulife',SLF:'Sun_Life_Financial'};
+
+// Short company descriptions from Wikipedia (first two sentences), refreshed every 30 days, at most 12 minutes a day
+async function wikiAbout(U){
+  const A=read('about.json',{}),todo=U.filter(([s])=>!A[s]||NOW-A[s].t>30*DAY),t0=Date.now();let n=0;
+  const H={headers:{'User-Agent':'stock-signal (github.com/krejfjr/Stock-signal-)'}};
+  const short=x=>{const parts=(x||'').replace(/\s+/g,' ').trim().split(/(?<=[a-z0-9\)]{2}\.)\s+(?=[A-Z])/);let out='';for(const p of parts){if(out&&(out+' '+p).length>340)break;out=out?out+' '+p:p;if(out.length>160)break}return out};
+  const one=async([s,name,title,sub])=>{
+    try{let t=title||FTITLE[s];
+      if(!t){const q=await(await fetch('https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&format=json&srsearch='+encodeURIComponent(name+' company'),H)).json();t=q&&q.query&&q.query.search[0]&&q.query.search[0].title}
+      if(!t)return;
+      const r=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(decodeURIComponent(t)),H);if(!r.ok)return;const j=await r.json();
+      const d=short(j.extract);if(!d)return;
+      A[s]={t:NOW,d,u:j.content_urls&&j.content_urls.desktop&&j.content_urls.desktop.page,sub:sub||(A[s]&&A[s].sub)||null};n++}catch(e){}};
+  for(let i=0;i<todo.length&&Date.now()-t0<12*60e3;i+=4){await Promise.all(todo.slice(i,i+4).map(one));await sleep(300)}
+  write('about.json',A);console.log(`Company descriptions: ${n} updated, ${Object.keys(A).length} saved`)}
+
 async function wikiList(page,min){
   const html=await(await fetch('https://en.wikipedia.org/wiki/'+page,{headers:{'User-Agent':'stock-signal (github.com/krejfjr/Stock-signal-)'}})).text();
   let best=[];
   for(const tbl of html.split('<table').slice(1)){const body=tbl.slice(0,tbl.indexOf('</table>')),list=[];
-    for(const row of body.split('<tr')){const cells=row.split(/<td[^>]*>/).slice(1).map(c=>c.replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&#39;/g,"'").trim());
-      if(cells.length>=2&&/^[A-Z][A-Z.\-]{0,6}$/.test(cells[0]))list.push([cells[0],cells[1]])}
+    for(const row of body.split('<tr')){const raw=row.split(/<td[^>]*>/).slice(1),cells=raw.map(c=>c.replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&#39;/g,"'").trim());
+      if(cells.length>=2&&/^[A-Z][A-Z.\-]{0,6}$/.test(cells[0])){const a=(raw[1]||'').match(/href="\/wiki\/([^"#?]+)"/);list.push([cells[0],cells[1],a?a[1]:null,cells.length>=4?cells[3]:null])}}
     if(list.length>best.length)best=list}
   if(best.length<min)throw new Error(page+' gave only '+best.length+' rows');return best}
 async function universe(){
   const U=read('universe.json',null);
-  if(U&&U.v===2&&NOW-U.t<WEEK&&U.list&&U.list.length>800)return U.list;
+  if(U&&U.v===3&&NOW-U.t<WEEK&&U.list&&U.list.length>800)return U.list;
   if(process.env.SKIP_WIKI)return U&&U.list||[...SS.UNI,...FOREIGN];
   let large=null,mid=null;
   try{large=await wikiList('List_of_S%26P_500_companies',400)}catch(e){console.log('Could not refresh the S&P 500 list: '+e.message)}
   try{mid=await wikiList('List_of_S%26P_400_companies',300)}catch(e){console.log('Could not refresh the S&P 400 list: '+e.message)}
   const old=U&&U.list||[];
   const list=[...(large||old),...(mid||[]),...FOREIGN];
-  if(large&&mid){write('universe.json',{t:NOW,v:2,list});console.log(`Universe: ${large.length} S&P 500 + ${mid.length} S&P 400 + ${FOREIGN.length} foreign`)}
+  if(large&&mid){write('universe.json',{t:NOW,v:3,list});console.log(`Universe: ${large.length} S&P 500 + ${mid.length} S&P 400 + ${FOREIGN.length} foreign`)}
   return list.length?list:[...SS.UNI,...FOREIGN]}
 
 async function push(title,body,{tags='chart_with_upwards_trend',prio=3}={}){
@@ -68,7 +94,7 @@ async function push(title,body,{tags='chart_with_upwards_trend',prio=3}={}){
 (async()=>{
   const prev=read('market.json',{stocks:{}}),P0=prev.stocks||{},stocks={};
   const list=await universe(),seen=new Set(),U=[];
-  for(const [s,n] of [...list,...SS.UNI])if(!seen.has(s)){seen.add(s);U.push([s,n])}
+  for(const x of [...list,...SS.UNI])if(!seen.has(x[0])){seen.add(x[0]);U.push(x)}
   // refresh slow-changing data (profile, analysts, earnings) for a seventh of the list each day
   const slot=Math.floor(NOW/DAY)%7,due=(i,t)=>!t||NOW-t>WEEK+DAY||(i%7===slot&&NOW-t>DAY);
   let n=0;
@@ -160,6 +186,7 @@ async function push(title,body,{tags='chart_with_upwards_trend',prio=3}={}){
     if(trades.length)lines.push('Practice account: '+trades.join(', '));
     if(lines.length){await push(lines.length===1?'Stock Signal':`Stock Signal: ${lines.length} updates`,lines.join('\n'),{tags:urgent?'warning':'chart_with_upwards_trend',prio:urgent?4:3});console.log(`Sent ${lines.length} alerts.`)}
     else if(process.env.ALERT_TEST)await push('Stock Signal','Alerts are working. You will hear from me when something changes.')}
+  if(!process.env.SKIP_ABOUT)await wikiAbout(U);
   // keep the free account database awake (Supabase pauses projects after a week without activity)
   try{const cfg=fs.readFileSync(path.join(__dirname,'..','config.js'),'utf8'),u=(cfg.match(/supabaseUrl:\s*'([^']+)'/)||[])[1],k=(cfg.match(/supabaseKey:\s*'([^']+)'/)||[])[1];
     if(u&&k){const r=await fetch(u.replace(/\/$/,'')+'/rest/v1/user_data?select=user_id&limit=1',{headers:{apikey:k,Authorization:'Bearer '+k}});console.log('Account database ping: '+r.status)}}catch(e){console.log('Account database ping failed: '+e.message)}

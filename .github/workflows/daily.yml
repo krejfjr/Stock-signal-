@@ -2,8 +2,8 @@ name: Daily market scan
 
 on:
   schedule:
-    # 19:30 UTC on weekdays = 7:30pm UK in winter, 8:30pm UK in summer (US market open)
-    - cron: '30 19 * * 1-5'
+    # 22:30 UTC on weekdays = after the US close (10:30pm UK in winter, 11:30pm in summer), so scores use closing prices and that day's earnings
+    - cron: '30 22 * * 1-5'
   workflow_dispatch:
     inputs:
       test_alert:
@@ -21,7 +21,7 @@ concurrency:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,7 +30,6 @@ jobs:
       - name: Score the market, run the practice accounts and send alerts
         env:
           FINNHUB_KEY: ${{ secrets.FINNHUB_KEY }}
-          RATE: '40'  # leaves room in the 60-a-minute Finnhub limit for the Signal Pro checks
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           ALERT_TICKERS: ${{ vars.ALERT_TICKERS }}
           ALERT_TEST: ${{ inputs.test_alert && '1' || '' }}
