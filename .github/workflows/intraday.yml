@@ -1,0 +1,43 @@
+name: Signal Pro (every 30 min)
+
+on:
+  schedule:
+    # every 30 minutes, 13:00-21:30 UTC on weekdays; the script skips runs when the US market is closed
+    - cron: '*/30 13-21 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Run even if the US market is closed'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: signal-pro
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Check prices and trade the Signal Pro account
+        env:
+          FINNHUB_KEY: ${{ secrets.FINNHUB_KEY }}
+          FORCE: ${{ inputs.force && '1' || '' }}
+        run: node scripts/intraday.js
+      - name: Save results
+        run: |
+          git config user.name "stock-signal-bot"
+          git config user.email "stock-signal-bot@users.noreply.github.com"
+          git add data/pro.json 2>/dev/null || true
+          git diff --cached --quiet && exit 0
+          git commit -m "Signal Pro $(date -u +'%F %H:%M')"
+          for i in 1 2 3; do git pull --rebase --autostash && git push && exit 0; sleep 5; done
+          exit 1
