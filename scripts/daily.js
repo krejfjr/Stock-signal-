@@ -14,7 +14,6 @@ const read=(f,d)=>{try{return JSON.parse(fs.readFileSync(path.join(DATA,f),'utf8
 const write=(f,v)=>fs.writeFileSync(path.join(DATA,f),JSON.stringify(v,(k,x)=>typeof x==='number'&&!Number.isInteger(x)?+x.toFixed(4):x));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const num=SS.num,NOW=+process.env.NOW_MS||Date.now(),TODAY=new Date(NOW).toISOString().slice(0,10),DAY=864e5,WEEK=7*DAY;
-const FEE=0; // no trading fees in the practice accounts
 const safeName=s=>s.replace(/[^A-Z0-9.\-]/gi,'_');
 
 const calls=[];
@@ -102,12 +101,12 @@ async function push(title,body,{tags='chart_with_upwards_trend',prio=3}={}){
   // practice accounts: $1,000 following the score vs $1,000 in the S&P 500 (no fees)
   let P=read('paper.json',null);const trades=[];
   const buyTop=()=>{const slots=5-Object.keys(P.pos).length;if(slots<=0||P.cash<1)return;const want=buys.map(x=>x[0]).filter(s=>!P.pos[s]).slice(0,slots);if(!want.length)return;const each=P.cash/want.length;
-    for(const s of want){const c=px(s),sh=each*(1-FEE)/c;P.pos[s]={sh,cost:each,last:c};P.cash-=each;P.fees=(P.fees||0)+each*FEE;P.log.push({t:NOW,k:'Buy',s,sh,px:c,sc:stocks[s].sc.s});trades.push('bought '+s)}};
+    for(const s of want){const c=px(s),sh=each/c;P.pos[s]={sh,cost:each,last:c};P.cash-=each;P.log.push({t:NOW,k:'Buy',s,sh,px:c,sc:stocks[s].sc.s});trades.push('bought '+s)}};
   if(spy){
-    if(!P){P={t:NOW,cash:1000,pos:{},log:[],hist:[],spy0:spy,spySh:1000*(1-FEE)/spy,fees:1000*FEE,feeFrom:TODAY,lastD:TODAY};buyTop()}
+    if(!P){P={t:NOW,cash:1000,pos:{},log:[],hist:[],spy0:spy,spySh:1000/spy,lastD:TODAY};buyTop()}
     else if(P.lastD!==TODAY){
-      for(const s of Object.keys(P.pos)){const d=stocks[s];if(d&&d.sc&&d.sc.v==='Sell'&&px(s)){const h=P.pos[s],c=px(s),gross=h.sh*c;P.cash+=gross*(1-FEE);P.fees=(P.fees||0)+gross*FEE;P.log.push({t:NOW,k:'Sell',s,sh:h.sh,px:c,pl:gross*(1-FEE)-h.cost,sc:d.sc.s});trades.push('sold '+s);delete P.pos[s]}}
-      buyTop();P.lastD=TODAY;if(!P.feeFrom)P.feeFrom=TODAY}
+      for(const s of Object.keys(P.pos)){const d=stocks[s];if(d&&d.sc&&d.sc.v==='Sell'&&px(s)){const h=P.pos[s],c=px(s),gross=h.sh*c;P.cash+=gross;P.log.push({t:NOW,k:'Sell',s,sh:h.sh,px:c,pl:gross-h.cost,sc:d.sc.s});trades.push('sold '+s);delete P.pos[s]}}
+      buyTop();P.lastD=TODAY}
     for(const s in P.pos)if(px(s))P.pos[s].last=px(s);
     const a=P.cash+Object.entries(P.pos).reduce((t,[s,h])=>t+h.sh*(px(s)||h.last),0),b=P.spySh*spy;
     P.hist=P.hist.filter(x=>x.d!==TODAY);P.hist.push({t:NOW,d:TODAY,a,b});
