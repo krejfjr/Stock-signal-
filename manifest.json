@@ -1,6 +1,6 @@
 {
- "name": "Stock Signal",
- "short_name": "Signal",
+ "name": "Tenscore",
+ "short_name": "Tenscore",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",

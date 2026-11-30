@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Signal">
+<meta name="apple-mobile-web-app-title" content="Tenscore">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#ffffff">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="alternate icon" type="image/png" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://finnhub.io wss://ws.finnhub.io https://raw.githubusercontent.com https://api.twelvedata.com https://api.frankfurter.app https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'; manifest-src 'self'">
-<title>Stock Signal</title>
+<title>Tenscore</title>
 <script>try{const t=JSON.parse(localStorage.getItem("ss.theme")||"\"auto\"");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -191,12 +192,14 @@ details>summary{list-style:none;padding:6px 0}details>summary::-webkit-details-m
 .verdict{font-size:17px;font-weight:600;margin:0 0 6px}
 footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-size:13px;color:var(--mut)}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.stack td.cat{padding-inline-start:0}.stack td.cat::before{display:none}}
+.logo>svg{box-shadow:0 0 0 1px var(--line)}
+.logo .wm{font-weight:800;letter-spacing:-.04em;white-space:nowrap}.logo .wm .wo{width:.62em;height:.62em;vertical-align:-.02em;margin:0 .02em;display:inline-block}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <header class="appbar"><div class="in">
-  <a class="logo" href="#home" aria-label="Stock Signal home"><svg viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#00a86b"/><rect x="6" y="17" width="3.6" height="7" rx="1" fill="#fff"/><rect x="11.4" y="13" width="3.6" height="11" rx="1" fill="#fff"/><rect x="16.8" y="15" width="3.6" height="9" rx="1" fill="#fff"/><rect x="22.2" y="9" width="3.6" height="15" rx="1" fill="#fff"/><path d="M7 15l6-5 5 2.5 7-6.5" stroke="#0e1116" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>signal</a>
+  <a class="logo" href="#home" aria-label="Tenscore home"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="114" fill="#0E1116"/><path d="M168 362 V150 L128 178" fill="none" stroke="#F3EFE6" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/><circle cx="320" cy="256" r="86" fill="none" stroke="#2A313B" stroke-width="42"/><path d="M320 170 A86 86 0 1 1 238.2 229.4" fill="none" stroke="#1FA36A" stroke-width="42" stroke-linecap="round"/></svg><span class="wm">tensc<svg class="wo" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width="20"/><path d="M50 12 A38 38 0 1 1 13.9 38.3" fill="none" stroke="#1FA36A" stroke-width="20" stroke-linecap="round"/></svg>re</span></a>
   <nav class="nav" aria-label="Main">
     <a href="#home" data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
     <a href="#watch" data-v="watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>Watchlist</a>
@@ -259,7 +262,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 34.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 35.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="score.js"></script>
@@ -1022,7 +1025,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=34;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
+const APPV=35;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
   if(m&&+m[1]>APPV){let last=0;try{last=+sessionStorage.getItem('ss.reload')||0}catch(e){}if(Date.now()-last<6e4)return;try{sessionStorage.setItem('ss.reload',Date.now())}catch(e){}
     if('caches' in window){try{const c=await caches.open('signal-v1'),base=location.origin+location.pathname.replace(/index\.html$/,'');await c.put(new Request(base+'index.html'),new Response(t,{headers:{'content-type':'text/html'}}));const sc=await fetch('score.js?v='+Date.now(),{cache:'no-store'});if(sc.ok)await c.put(new Request(base+'score.js'),sc)}catch(e){}}
     location.reload()}}catch(e){}}
@@ -1097,7 +1100,7 @@ $('#bkCopy').addEventListener('click',async()=>{try{await navigator.clipboard.wr
 $('#bkSave').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([backupText()],{type:'application/json'}));a.download='stock-signal-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);$('#bkMsg').textContent='Backup file saved to your downloads.'});
 $('#bkFile').addEventListener('change',async e=>{const f0=e.target.files&&e.target.files[0];if(f0)$('#bkIn').value=await f0.text()});
 $('#bkRestore').addEventListener('click',()=>{const m=$('#bkMsg');let j;try{j=JSON.parse($('#bkIn').value.trim())}catch(e){m.textContent='That isn’t a valid backup. Paste the whole text or choose the file.';return}
-  if(!j||j.app!=='stock-signal'||!j.data){m.textContent='That isn’t a Stock Signal backup.';return}
+  if(!j||j.app!=='stock-signal'||!j.data){m.textContent='That isn’t a Tenscore backup.';return}
   const b=$('#bkRestore');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to replace current data';return}
   for(const k of BK)if(k in j.data){try{localStorage.setItem(k,JSON.stringify(j.data[k]))}catch(e){}}m.textContent='Restored. Reloading…';setTimeout(()=>location.reload(),600)});
 // ---------- Trading 212 import ----------

@@ -193,8 +193,8 @@ async function push(title,body,{tags='chart_with_upwards_trend',prio=3}={}){
       A[k]=st}
     write('alerts.json',A);
     if(trades.length)lines.push('Practice account: '+trades.join(', '));
-    if(lines.length){await push(lines.length===1?'Stock Signal':`Stock Signal: ${lines.length} updates`,lines.join('\n'),{tags:urgent?'warning':'chart_with_upwards_trend',prio:urgent?4:3});console.log(`Sent ${lines.length} alerts.`)}
-    else if(process.env.ALERT_TEST)await push('Stock Signal','Alerts are working. You will hear from me when something changes.')}
+    if(lines.length){await push(lines.length===1?'Tenscore':`Tenscore: ${lines.length} updates`,lines.join('\n'),{tags:urgent?'warning':'chart_with_upwards_trend',prio:urgent?4:3});console.log(`Sent ${lines.length} alerts.`)}
+    else if(process.env.ALERT_TEST)await push('Tenscore','Alerts are working. You will hear from me when something changes.')}
   if(!process.env.SKIP_ABOUT)await wikiAbout(U);
   // keep the free account database awake (Supabase pauses projects after a week without activity)
   try{const cfg=fs.readFileSync(path.join(__dirname,'..','config.js'),'utf8'),u=(cfg.match(/supabaseUrl:\s*'([^']+)'/)||[])[1],k=(cfg.match(/supabaseKey:\s*'([^']+)'/)||[])[1];
