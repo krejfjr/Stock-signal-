@@ -259,7 +259,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 31.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 32.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="score.js"></script>
@@ -355,7 +355,7 @@ async function loadFull(sym){
   if(!q||(!q.c&&!q.pc))throw new Error(sym+' wasn\u2019t found on Finnhub. Check the ticker.');
   const M=(mt&&mt.metric)||{},Q=(mt&&mt.series&&mt.series.quarterly)||{},r0=Array.isArray(rc)&&rc[0];
   const old=S.data[sym]||{};
-  S.data[sym]={peers:old.peers,news:old.news,earn:old.earn,ern:old.ern,ind:(p&&p.finnhubIndustry)||old.ind||null,logo:(p&&p.logo)||old.logo||null,dil:old.dil,name:(p&&p.name)||sym,q:{c:num(q.c),dp:num(q.dp)},
+  S.data[sym]={qT:Date.now(),peers:old.peers,news:old.news,earn:old.earn,ern:old.ern,ind:(p&&p.finnhubIndustry)||old.ind||null,logo:(p&&p.logo)||old.logo||null,dil:old.dil,name:(p&&p.name)||sym,q:{c:num(q.c),dp:num(q.dp)},
     m:metr(M,p),
     hist:{pe:series(Q.peTTM||Q.pe),eps:series(Q.epsTTM||Q.eps),margin:series(Q.netMargin)},
     rec:r0?{sb:r0.strongBuy||0,b:r0.buy||0,h:r0.hold||0,s:r0.sell||0,ss:r0.strongSell||0,period:r0.period}:null,loaded:Date.now()};
@@ -792,7 +792,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-sug]');if(
 // ---------- track record ----------
 S.track=store.get('ss.track',[]);S.spy=null;
 const anS=d=>{const r=d&&d.rec,t=r?r.sb+r.b+r.h+r.s+r.ss:0;return t>=5?(2*r.sb+r.b-r.s-2*r.ss)/t:null};
-async function getSpy(){if(!live())return null;try{const q=await api('quote',{symbol:'SPY'});if(num(q.c))S.spy=num(q.c)}catch(e){}return S.spy}
+async function getSpy(){if(!live())return null;try{const q=await api('quote',{symbol:'SPY'});if(num(q.c)){S.spy=num(q.c);S.spyT=Date.now()}}catch(e){}return S.spy}
 async function takeSnap(){if(!live()||S.srvTrack)return false;const r=ranked();if(r.n<60||!r.buys.length)return false;
   const px=s=>({s,c:S.data[s].q.c});
   const an=UNI.map(u=>u[0]).filter(s=>S.data[s]&&S.data[s].q.c&&anS(S.data[s])!==null).sort((a,b)=>anS(S.data[b])-anS(S.data[a])).slice(0,10);
@@ -834,6 +834,9 @@ document.addEventListener('click',async e=>{if(e.target.id!=='snapNow')return;e.
 // ---------- practice accounts ----------
 S.paper=store.get('ss.paper',null);
 const pxOf=s=>{const d=S.data[s];return d&&d.q&&d.q.c||null};
+// price fetched live after time t (else null)
+const pxSince=(s,t)=>{const d=S.data[s];return d&&d.q&&d.q.c&&d.qT>t?d.q.c:null};
+async function liveQuote(sym,bg){const q=await api('quote',{symbol:sym},bg);if(num(q.c)&&S.data[sym]){S.data[sym].q.c=num(q.c);S.data[sym].q.dp=num(q.dp);S.data[sym].qT=Date.now()}return q}
 const savePaper=()=>{if(!S.srvPaper)store.set('ss.paper',S.paper)};
 function paperVal(P){let v=P.cash;for(const s in P.pos){const px=pxOf(s)||P.pos[s].last;v+=P.pos[s].sh*px}return v}
 function paperBuy(P){const r=ranked(),slots=5-Object.keys(P.pos).length;if(slots<=0||P.cash<1)return;
@@ -866,7 +869,7 @@ function paperHTML(){
 function proHTML(){
   if(!live())return '';const P=S.pro;
   if(!P)return `<div class="card"><h3>Signal Pro ${ib('pro')}</h3><p class="muted" style="margin:0">Starts with $1,000 at the next 30-minute check while the US market is open (2:30–9pm UK).</p></div>`;
-  const val=s=>pxOf(s)||P.pos[s].last,a=P.cash+Object.keys(P.pos).reduce((t,s)=>t+P.pos[s].sh*val(s),0),b=S.spy?P.spySh*S.spy:(P.hist.length?P.hist[P.hist.length-1].b:null);
+  const lt=P.lastT||P.t,L=P.hist.length?P.hist[P.hist.length-1]:null,val=s=>pxSince(s,lt)||P.pos[s].last,a=P.cash+Object.keys(P.pos).reduce((t,s)=>t+P.pos[s].sh*val(s),0),b=S.spy&&S.spyT>lt?P.spySh*S.spy:(L?L.b:S.spy?P.spySh*S.spy:null);
   const ra=(a/1000-1)*100,rb=b!=null?(b/1000-1)*100:null,days=Math.max(0,Math.floor((Date.now()-P.t)/864e5));
   const lead=rb==null?'':Math.abs(ra-rb)<0.05?'Neck and neck so far.':ra>rb?`Signal Pro is ahead by ${f(ra-rb,1)} percentage points.`:`The S&P 500 is ahead by ${f(rb-ra,1)} percentage points.`;
   const pos=Object.entries(P.pos).sort((x,y)=>y[1].sh*val(y[0])-x[1].sh*val(x[0])).map(([s,h])=>{const v=h.sh*val(s),pl=(v/h.cost-1)*100,w=a?v/a*100:0;return `<li data-open="${esc(s)}" style="cursor:pointer"><span><b>${esc(s)}</b> <span class="muted">${esc(f(w,0))}% · stop $${f(Math.max(h.px*0.92,(h.peak||h.px)*0.88),2)}</span></span><span>$${f(v,2)} <span class="${pl>=0?'up':'dn'}">${pct(pl)}</span></span></li>`}).join('')+(P.cash>=0.01?`<li><span class="muted">Cash</span><span>$${f(P.cash,2)}</span></li>`:'');
@@ -992,28 +995,31 @@ function renderCurrent(){if(S.view==='home')renderHome();else if(S.view==='watch
 let lastFull=0,busy=false;
 async function loadAll(){
   const errs=[];await loadMarket();hydrate();
-  for(const sym of active()){try{await loadFull(sym);if(NAMES[sym])saveScan(sym)}catch(e){errs.push(e.message);if(!(S.data[sym]&&S.data[sym].q&&S.data[sym].q.c))S.data[sym]={name:'Couldn’t load',q:{},m:{},rec:null};if(/rejected the key|reach Finnhub/.test(e.message))break}}
+  const inMk=s=>S.mk&&S.mk.stocks[s]&&S.data[s]&&S.data[s].q&&S.data[s].q.c;
+  for(const sym of active()){if(live()&&inMk(sym))continue;try{await loadFull(sym);if(NAMES[sym])saveScan(sym)}catch(e){errs.push(e.message);if(!(S.data[sym]&&S.data[sym].q&&S.data[sym].q.c))S.data[sym]={name:'Couldn’t load',q:{},m:{},rec:null};if(/rejected the key|reach Finnhub/.test(e.message))break}}
   persistScan();if(errs.length)S.err=errs[0]+(errs.length>1?' (+'+(errs.length-1)+' more)':'');stamp();lastFull=Date.now();route();
-  if(live()){busy=true;for(const s of active())await extrasFor(s);busy=false;renderCurrent();scan()}}
-async function refreshQuotes(){if(!live()||busy)return;
-  const syms=[...new Set([...active(),...(S.view==='stock'&&S.sel?[S.sel]:[]),...(S.paper?Object.keys(S.paper.pos):[]),...(S.pro&&S.view==='track'?Object.keys(S.pro.pos):[])])];
-  for(const sym of syms){try{const q=await api('quote',{symbol:sym});if(S.data[sym]&&num(q.c)){S.data[sym].q.c=num(q.c);S.data[sym].q.dp=num(q.dp)}}catch(e){S.err=e.message;if(/rejected the key|reach Finnhub|Rate limit/.test(e.message))break}}
-  if(S.paper||S.pro){await getSpy();if(S.paper)paperMark()}
+  if(live()){await refreshQuotes();scan()}}
+let rqBusy=false;
+async function refreshQuotes(){if(!live()||rqBusy)return;rqBusy=true;
+  const v=S.view,syms=v==='track'?[...Object.keys(S.paper?S.paper.pos:{}),...Object.keys(S.pro?S.pro.pos:{})]:v==='watch'?S.list:v==='port'?S.port.map(h=>h.s):v==='stock'?[]:active();
+  try{if(v==='track'&&(S.paper||S.pro))await getSpy();
+    for(const sym of [...new Set(syms)].slice(0,25)){try{await liveQuote(sym)}catch(e){S.err=e.message;if(/rejected the key|reach Finnhub|Rate limit/.test(e.message))break}}
+    if(S.paper)paperMark()}finally{rqBusy=false}
   recordP();stamp();renderCurrent()}
 async function refreshRanks(){if(!live()||S.view!=='home'||document.hidden)return;const r=ranked(),act=active();
-  for(const x of [...r.buys,...r.sells]){if(act.includes(x.s))continue;try{const q=await api('quote',{symbol:x.s},true);if(num(q.c)){S.data[x.s].q.c=num(q.c);S.data[x.s].q.dp=num(q.dp)}}catch(e){break}}
+  for(const x of [...r.buys.slice(0,6),...r.sells.slice(0,4)]){if(act.includes(x.s))continue;try{await liveQuote(x.s,true)}catch(e){break}}
   renderHome()}
 async function fullRefresh(){if(!live()||busy)return;busy=true;lastFull=Date.now();await loadMarket();
-  for(const sym of active()){try{await loadFull(sym);if(NAMES[sym])saveScan(sym)}catch(e){}}
+  for(const sym of active()){if(S.mk&&S.mk.stocks[sym])continue;try{await loadFull(sym);if(NAMES[sym])saveScan(sym)}catch(e){}}
   if(S.view==='stock'&&S.sel&&!active().includes(S.sel)){try{await loadFull(S.sel)}catch(e){}}
   persistScan();stamp();if(S.view==='stock')softRender();else renderCurrent();
-  for(const s of [...new Set([S.sel,...active()])]){if(!s)continue;const d=S.data[s];if(d&&s===S.sel)d.ern=null;await extrasFor(s)}
-  busy=false;scan()}
+  if(S.sel&&S.view==='stock'){const d=S.data[S.sel];if(d)d.ern=null;await extrasFor(S.sel)}
+  busy=false;await refreshQuotes();scan()}
 setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=31;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
+const APPV=32;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
   if(m&&+m[1]>APPV){let last=0;try{last=+sessionStorage.getItem('ss.reload')||0}catch(e){}if(Date.now()-last<6e4)return;try{sessionStorage.setItem('ss.reload',Date.now())}catch(e){}
     if('caches' in window){try{const c=await caches.open('signal-v1'),base=location.origin+location.pathname.replace(/index\.html$/,'');await c.put(new Request(base+'index.html'),new Response(t,{headers:{'content-type':'text/html'}}));const sc=await fetch('score.js?v='+Date.now(),{cache:'no-store'});if(sc.ok)await c.put(new Request(base+'score.js'),sc)}catch(e){}}
     location.reload()}}catch(e){}}
