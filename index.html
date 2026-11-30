@@ -259,7 +259,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 32.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 33.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="score.js"></script>
@@ -883,7 +883,7 @@ function proHTML(){
   <p class="note">Checked every 30 minutes while the US market is open (last check ${esc(new Date(P.lastT||P.t).toLocaleString('en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit'}))}). No trading fees are included.</p></div>`}
 let proRO;
 function drawPro(){const s=$('#prochart');if(proRO)proRO.disconnect();if(!s||!S.pro)return;
-  const draw=()=>{const W=s.clientWidth,H=s.clientHeight,pts=[{t:S.pro.t,a:1000,b:1000},...S.pro.hist];
+  const draw=()=>{const W=s.clientWidth,H=s.clientHeight,P=S.pro,pts=[{t:P.t,a:1000,b:1000},...P.hist];{const lt=P.lastT||P.t;if(S.spy&&S.spyT>lt){const a=P.cash+Object.keys(P.pos).reduce((t,x)=>t+P.pos[x].sh*(pxSince(x,lt)||P.pos[x].last),0);pts.push({t:Date.now(),a,b:P.spySh*S.spy})}}
     if(pts.length<3){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="13" fill="var(--mut)">The chart fills in with every 30-minute check</text>`;return}
     const L=50,R=10,T=10,B=24,vs=pts.flatMap(p=>[p.a,p.b,1000]).filter(v=>num(v)!==null),lo=Math.min(...vs)*0.995,hi=Math.max(...vs)*1.005,t0=pts[0].t,t1=pts[pts.length-1].t;
     // spread points evenly so nights and weekends don't leave flat gaps
@@ -897,9 +897,9 @@ function drawPro(){const s=$('#prochart');if(proRO)proRO.disconnect();if(!s||!S.
 let pro;
 function drawPaper(){const s=$('#pchart');if(pro)pro.disconnect();if(!s||!S.paper)return;
   const draw=()=>{const H0=S.paper.hist,W=s.clientWidth,H=s.clientHeight;
-    const pts=[{t:S.paper.t,a:1000,b:1000},...H0];if(pts.length<2){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="13" fill="var(--mut)">The chart fills in as the days go by</text>`;return}
+    const pts=[{t:S.paper.t,a:1000,b:1000},...H0];{const l=pts[pts.length-1];if(S.spy&&S.spyT>l.t)pts.push({t:Date.now(),a:paperVal(S.paper),b:S.paper.spySh*S.spy})}if(pts.length<2){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="13" fill="var(--mut)">The chart fills in as the days go by</text>`;return}
     const L=50,R=10,T=10,B=24,vs=pts.flatMap(p=>[p.a,p.b,1000]).filter(v=>num(v)!==null),lo=Math.min(...vs)*0.995,hi=Math.max(...vs)*1.005,t0=pts[0].t,t1=pts[pts.length-1].t;
-    const X=t=>L+(W-L-R)*(t-t0)/(t1-t0||1),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo||1)),ln=k=>pts.filter(p=>num(p[k])!==null).map((p,i)=>(i?'L':'M')+X(p.t).toFixed(1)+','+Y(p[k]).toFixed(1)).join('');
+    const X=i=>L+(W-L-R)*i/(pts.length-1||1),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo||1)),ln=k=>pts.map((p,i)=>[i,p]).filter(([,p])=>num(p[k])!==null).map(([i,p],j)=>(j?'L':'M')+X(i).toFixed(1)+','+Y(p[k]).toFixed(1)).join('');
     const yt=[lo,(lo+hi)/2,hi];
     s.innerHTML=yt.map(v=>`<text x="${L-6}" y="${Y(v)+4}" font-size="12" text-anchor="end" fill="var(--mut)">$${esc(f(v,0))}</text>`).join('')
       +`<line x1="${L}" x2="${W-R}" y1="${Y(1000)}" y2="${Y(1000)}" stroke="var(--line)" stroke-width="2"/>`
@@ -1019,7 +1019,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=32;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
+const APPV=33;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
   if(m&&+m[1]>APPV){let last=0;try{last=+sessionStorage.getItem('ss.reload')||0}catch(e){}if(Date.now()-last<6e4)return;try{sessionStorage.setItem('ss.reload',Date.now())}catch(e){}
     if('caches' in window){try{const c=await caches.open('signal-v1'),base=location.origin+location.pathname.replace(/index\.html$/,'');await c.put(new Request(base+'index.html'),new Response(t,{headers:{'content-type':'text/html'}}));const sc=await fetch('score.js?v='+Date.now(),{cache:'no-store'});if(sc.ok)await c.put(new Request(base+'score.js'),sc)}catch(e){}}
     location.reload()}}catch(e){}}

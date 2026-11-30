@@ -32,8 +32,9 @@ function nyOpen(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{ti
   const buys=ok.filter(([s,d])=>d.sc.v==='Buy').sort((a,b)=>b[1].sc.s-a[1].sc.s).map(([s])=>s);
 
   let P=read('pro.json',null);
+  const PP=read('paper.json',null); // the original practice account: only its value is recorded here, it trades once a day
   const held=P?Object.keys(P.pos):[];
-  const want=[...new Set([...held,...buys.slice(0,MAX+held.length+4),'SPY'])];
+  const want=[...new Set([...held,...(PP&&PP.pos?Object.keys(PP.pos):[]),...buys.slice(0,MAX+held.length+4),'SPY'])];
   const px={};
   for(const s of want){const q=await api('quote',{symbol:s});if(q&&num(q.c)>0)px[s]=q.c}
   if(!px.SPY){console.log('No S&P 500 price, trying again next time.');return}
@@ -67,5 +68,8 @@ function nyOpen(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{ti
   P.hist.push({t:NOW,a,b});if(P.hist.length>3000)P.hist=P.hist.slice(-3000);
   P.lastT=NOW;P.log=P.log.slice(-500);
   write('pro.json',P);
+  if(PP&&PP.pos&&PP.spySh){for(const s in PP.pos)if(px[s])PP.pos[s].last=px[s];
+    const pa=PP.cash+Object.entries(PP.pos).reduce((t,[s,h])=>t+h.sh*(px[s]||h.last||0),0),pb=PP.spySh*px.SPY;
+    PP.hist.push({t:NOW,a:pa,b:pb});if(PP.hist.length>4000)PP.hist=PP.hist.slice(-4000);write('paper.json',PP)}
   console.log(`Signal Pro $${a.toFixed(2)} vs S&P $${b.toFixed(2)}${trades.length?' · '+trades.join(', '):''}`);
 })().catch(e=>{console.error(e);process.exit(1)});
