@@ -259,7 +259,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 33.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 34.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="score.js"></script>
@@ -355,7 +355,7 @@ async function loadFull(sym){
   if(!q||(!q.c&&!q.pc))throw new Error(sym+' wasn\u2019t found on Finnhub. Check the ticker.');
   const M=(mt&&mt.metric)||{},Q=(mt&&mt.series&&mt.series.quarterly)||{},r0=Array.isArray(rc)&&rc[0];
   const old=S.data[sym]||{};
-  S.data[sym]={qT:Date.now(),peers:old.peers,news:old.news,earn:old.earn,ern:old.ern,ind:(p&&p.finnhubIndustry)||old.ind||null,logo:(p&&p.logo)||old.logo||null,dil:old.dil,name:(p&&p.name)||sym,q:{c:num(q.c),dp:num(q.dp)},
+  S.data[sym]={qT:Date.now(),peers:old.peers,news:old.news,earn:old.earn,ern:old.ern,ind:(p&&p.finnhubIndustry)||old.ind||null,logo:(p&&p.logo)||old.logo||null,dil:old.dil,name:(p&&p.name)||sym,q:{c:num(q.c),dp:num(q.dp),pc:num(q.pc),live:1},
     m:metr(M,p),
     hist:{pe:series(Q.peTTM||Q.pe),eps:series(Q.epsTTM||Q.eps),margin:series(Q.netMargin)},
     rec:r0?{sb:r0.strongBuy||0,b:r0.buy||0,h:r0.hold||0,s:r0.sell||0,ss:r0.strongSell||0,period:r0.period}:null,loaded:Date.now()};
@@ -529,7 +529,7 @@ const runTime=()=>S.mk?new Date(S.mk.t).toLocaleString('en-GB',{weekday:'short',
 
 // ---------- market scan cache (fallback when the daily job isn't set up) ----------
 const revH=h=>h?{pe:(h.pe||[]).map(x=>({t:new Date(x.t),v:x.v})),margin:(h.margin||[]).map(x=>({t:new Date(x.t),v:x.v}))}:{};
-function hydrate(){if(!live())return;for(const s in S.scan){if(!S.data[s]){const c=S.scan[s];S.data[s]={name:c.name,q:{...c.q},m:c.m,hist:revH(c.hist),rec:c.rec||null,recT:c.recT||0,lite:true,loaded:c.t}}}}
+function hydrate(){for(const k in S.scan){const q=S.scan[k]&&S.scan[k].q;if(q)delete q.live}if(!live())return;for(const s in S.scan){if(!S.data[s]){const c=S.scan[s];S.data[s]={name:c.name,q:{...c.q},m:c.m,hist:revH(c.hist),rec:c.rec||null,recT:c.recT||0,lite:true,loaded:c.t}}}}
 function saveScan(sym){const d=S.data[sym];if(!d||!d.q||!d.q.c)return;S.scan[sym]={t:Date.now(),name:d.name,q:d.q,m:d.m,rec:d.rec||null,recT:d.recT||(d.rec?Date.now():0),hist:{pe:((d.hist&&d.hist.pe)||[]).map(x=>({t:+x.t,v:x.v})),margin:((d.hist&&d.hist.margin)||[]).map(x=>({t:+x.t,v:x.v}))}}}
 let scanT;function persistScan(){clearTimeout(scanT);scanT=setTimeout(()=>store.set('ss.scan',S.scan),1500)}
 async function loadLite(sym){
@@ -539,7 +539,7 @@ async function loadLite(sym){
   if(!q||(!q.c&&!q.pc))throw new Error(sym+' not found');
   const mt=await api('stock/metric',{symbol:sym,metric:'all'},true).catch(()=>({}));
   const M=(mt&&mt.metric)||{},Q=(mt&&mt.series&&mt.series.quarterly)||{};
-  S.data[sym]={...old,name:old.name&&old.name!==sym&&old.name!=='Couldn’t load'?old.name:(NAMES[sym]||sym),q:{c:num(q.c),dp:num(q.dp)},m:{...metr(M,null),mcap:old.m&&old.m.mcap||num(M.marketCapitalization)},
+  S.data[sym]={...old,name:old.name&&old.name!==sym&&old.name!=='Couldn’t load'?old.name:(NAMES[sym]||sym),q:{c:num(q.c),dp:num(q.dp),pc:num(q.pc),live:1},m:{...metr(M,null),mcap:old.m&&old.m.mcap||num(M.marketCapitalization)},
     hist:{pe:series(Q.peTTM||Q.pe),margin:series(Q.netMargin),eps:series(Q.epsTTM||Q.eps)},lite:old.loaded&&!old.lite?false:true,loaded:Date.now()};
   if(!S.data[sym].rec||!old.recT||Date.now()-old.recT>7*864e5){try{const rc=await api('stock/recommendation',{symbol:sym},true),r0=Array.isArray(rc)&&rc[0];if(r0){S.data[sym].rec={sb:r0.strongBuy||0,b:r0.buy||0,h:r0.hold||0,s:r0.sell||0,ss:r0.strongSell||0,period:r0.period};S.data[sym].recT=Date.now()}}catch(e){}}
   saveScan(sym);persistScan();
@@ -569,7 +569,8 @@ async function loadFx(){if(S.mk&&S.mk.fx&&S.mk.fx.GBP){S.fx=S.mk.fx.GBP;store.se
   const c=store.get('ss.fx',null);if(c&&Date.now()-c.t<12*36e5&&c.r){S.fx=c.r;return}
   try{const j=await(await fetch('https://api.frankfurter.app/latest?from=USD&to=GBP')).json();if(j&&j.rates&&num(j.rates.GBP)){S.fx=j.rates.GBP;store.set('ss.fx',{r:S.fx,t:Date.now()})}}catch(e){}}
 const pct=v=>v==null?'—':(v>=0?'+':'')+f(v,1)+'%';
-const chg=q=>q&&q.dp!=null?`<span class="${q.dp>=0?'up':'dn'}" style="font-size:13px">${(q.dp>=0?'+':'')+f(q.dp,2)}%</span>`:'';
+const qDay=q=>{if(q.live)return '';if(!q.t)return ' last close';const t=q.t*1000;const d=new Date(t),same=new Date().toLocaleDateString('en-US',{timeZone:'America/New_York'})===d.toLocaleDateString('en-US',{timeZone:'America/New_York'});return same?'':' '+d.toLocaleDateString('en-GB',{weekday:'short',timeZone:'America/New_York'})};
+const chg=q=>{if(!q||q.dp==null)return '';const lbl=qDay(q);return `<span class="${lbl?'muted':q.dp>=0?'up':'dn'}" style="font-size:13px"${lbl?' title="Change on the last day of trading"':''}>${(q.dp>=0?'+':'')+f(q.dp,2)}%${esc(lbl)}</span>`};
 const scoreChip=sym=>{const sc=S.data[sym]&&S.data[sym].q&&S.data[sym].q.c?score(sym):null;return `<span class="sc b-${sc&&sc.v||'n'}">${sc&&sc.s!=null?f(sc.s,1):'—'}</span>`};
 const searchHTML=id=>`<div class="srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" class="sq" id="sq-${id}" placeholder="Search any US stock" autocomplete="off" aria-label="Search stocks"><ul class="res"></ul></div>`;
 function rankRow(s,i,best){const d=S.data[s],sc=score(s);return `<li class="rw" data-open="${esc(s)}" tabindex="0"><span class="rk">${i+1}</span><div class="co">${logo(s)}<div style="min-width:0"><div class="tk">${esc(s)}</div><div class="nm">${esc(d.name)}</div><div class="why">${esc(why(sc,best))}</div></div></div><div class="px">${d.q.c?'$'+f(d.q.c,2):'—'}<br>${chg(d.q)}</div>${scoreChip(s)}</li>`}
@@ -657,7 +658,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-pr]');if(!
 // ---------- portfolio ----------
 function portStats(){let val=0,cost=0,day=0;
   const rows=S.port.map((h,i)=>{const d=S.data[h.s],c=d&&d.q&&d.q.c,dp=d&&d.q&&d.q.dp,v=c?c*h.sh:null;
-    if(v!=null){val+=v;cost+=h.px*h.sh;if(dp!=null)day+=v-v/(1+dp/100)}
+    if(v!=null){val+=v;cost+=h.px*h.sh;if(dp!=null&&d.q.live)day+=v-v/(1+dp/100)}
     return{...h,i,c,v,pl:v!=null?v-h.px*h.sh:null,plp:v!=null&&h.px>0?(c/h.px-1)*100:null}});
   rows.forEach(r=>r.w=val>0&&r.v!=null?r.v/val*100:null);
   let ss=0,sw=0;rows.forEach(r=>{const sc=r.c?score(r.s):null;if(sc&&sc.s!=null&&r.v){ss+=sc.s*r.v;sw+=r.v}});
@@ -836,7 +837,7 @@ S.paper=store.get('ss.paper',null);
 const pxOf=s=>{const d=S.data[s];return d&&d.q&&d.q.c||null};
 // price fetched live after time t (else null)
 const pxSince=(s,t)=>{const d=S.data[s];return d&&d.q&&d.q.c&&d.qT>t?d.q.c:null};
-async function liveQuote(sym,bg){const q=await api('quote',{symbol:sym},bg);if(num(q.c)&&S.data[sym]){S.data[sym].q.c=num(q.c);S.data[sym].q.dp=num(q.dp);S.data[sym].qT=Date.now()}return q}
+async function liveQuote(sym,bg){const q=await api('quote',{symbol:sym},bg);if(num(q.c)&&S.data[sym]){S.data[sym].q={...S.data[sym].q,c:num(q.c),dp:num(q.dp),pc:num(q.pc),live:1};S.data[sym].qT=Date.now()}return q}
 const savePaper=()=>{if(!S.srvPaper)store.set('ss.paper',S.paper)};
 function paperVal(P){let v=P.cash;for(const s in P.pos){const px=pxOf(s)||P.pos[s].last;v+=P.pos[s].sh*px}return v}
 function paperBuy(P){const r=ranked(),slots=5-Object.keys(P.pos).length;if(slots<=0||P.cash<1)return;
@@ -933,11 +934,13 @@ function pxTick(silent){const d=S.data[PX.sym];if(!PX.v||!PX.v.length||!d||!d.q|
   if(!silent&&Date.now()-pxT>1000){pxT=Date.now();drawPx()}}
 const fmtVol=v=>v>=1e9?f(v/1e9,1)+'B':v>=1e6?f(v/1e6,1)+'M':v>=1e3?f(v/1e3,0)+'K':f(v,0);
 const fmtT=(t,r)=>{const d=new Date(t.replace(' ','T'));return /min/.test(PRANGES[r].i)?(r==='1D'?t.slice(11,16):d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' '+t.slice(11,16)):d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:r==='1Y'||r==='5Y'?'2-digit':undefined})};
+// starting point for the change shown: yesterday's close for the 1-day chart, otherwise the first price in the range
+function pxBase(v){if(PX.range==='1D'&&!PX.basic){const d=S.data[PX.sym],q=d&&d.q;if(q&&num(q.pc)>0)return q.pc;if(q&&q.c&&q.dp!=null)return q.c/(1+q.dp/100)}return v[0].o||v[0].c}
 function pxSummary(){const v=PX.v,info=$('#pxinfo');if(!info)return;if(!v||v.length<2){info.textContent='';return}
-  const a=v[0].o||v[0].c,b=v[v.length-1].c,ch=b-a,up=ch>=0;info.innerHTML=`<b class="${up?'up':'dn'}">${esc(sgn$(ch))} (${esc(pct(ch/a*100))})</b> <span class="muted">${esc(PX.basic?'since the daily run started':PRANGES[PX.range].lbl)}</span>`}
+  const a=pxBase(v),b=v[v.length-1].c,ch=b-a,up=ch>=0;info.innerHTML=`<b class="${up?'up':'dn'}">${esc(sgn$(ch))} (${esc(pct(ch/a*100))})</b> <span class="muted">${esc(PX.basic?'since the daily run started':PRANGES[PX.range].lbl)}</span>`}
 function drawPx(){const s=$('#pxchart');if(pxro)pxro.disconnect();if(!s)return;const v=PX.v;
   if(!v||v.length<2){s.innerHTML=`<text x="50%" y="50%" text-anchor="middle" font-size="13" fill="var(--mut)">${PX.v?'Not enough price history yet':'Loading chart…'}</text>`;pxSummary();return}
-  pxSummary();const candle=S.pr.mode==='candle'&&!PX.basic,up=v[v.length-1].c>=(v[0].o||v[0].c),col=up?'var(--buy)':'var(--sell)';
+  pxSummary();const candle=S.pr.mode==='candle'&&!PX.basic,up=v[v.length-1].c>=pxBase(v),col=up?'var(--buy)':'var(--sell)';
   const draw=()=>{const W=s.clientWidth,H=s.clientHeight,L=8,R=54,T=10,B=22,hasVol=v.some(x=>x.vol>0),VH=hasVol?Math.round((H-T-B)*0.18):0,PH=H-T-B-VH-(hasVol?6:0);
     const lo=Math.min(...v.map(x=>candle?x.l:x.c)),hi=Math.max(...v.map(x=>candle?x.h:x.c)),pad=(hi-lo)*0.06||hi*0.01,y0=lo-pad,y1=hi+pad,mv=Math.max(1,...v.map(x=>x.vol));
     const n=v.length,step=(W-L-R)/n,X=i=>L+step*(i+0.5),Y=p=>T+PH*(1-(p-y0)/(y1-y0));
@@ -1001,7 +1004,7 @@ async function loadAll(){
   if(live()){await refreshQuotes();scan()}}
 let rqBusy=false;
 async function refreshQuotes(){if(!live()||rqBusy)return;rqBusy=true;
-  const v=S.view,syms=v==='track'?[...Object.keys(S.paper?S.paper.pos:{}),...Object.keys(S.pro?S.pro.pos:{})]:v==='watch'?S.list:v==='port'?S.port.map(h=>h.s):v==='stock'?[]:active();
+  const v=S.view,syms=v==='track'?[...Object.keys(S.paper?S.paper.pos:{}),...Object.keys(S.pro?S.pro.pos:{})]:v==='watch'?S.list:v==='port'?S.port.map(h=>h.s):v==='stock'?[]:v==='home'?(()=>{const r=ranked();return [...active(),...r.buys.slice(0,5).map(x=>x.s),...r.sells.slice(0,5).map(x=>x.s)]})():active();
   try{if(v==='track'&&(S.paper||S.pro))await getSpy();
     for(const sym of [...new Set(syms)].slice(0,25)){try{await liveQuote(sym)}catch(e){S.err=e.message;if(/rejected the key|reach Finnhub|Rate limit/.test(e.message))break}}
     if(S.paper)paperMark()}finally{rqBusy=false}
@@ -1019,7 +1022,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=33;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
+const APPV=34;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
   if(m&&+m[1]>APPV){let last=0;try{last=+sessionStorage.getItem('ss.reload')||0}catch(e){}if(Date.now()-last<6e4)return;try{sessionStorage.setItem('ss.reload',Date.now())}catch(e){}
     if('caches' in window){try{const c=await caches.open('signal-v1'),base=location.origin+location.pathname.replace(/index\.html$/,'');await c.put(new Request(base+'index.html'),new Response(t,{headers:{'content-type':'text/html'}}));const sc=await fetch('score.js?v='+Date.now(),{cache:'no-store'});if(sc.ok)await c.put(new Request(base+'score.js'),sc)}catch(e){}}
     location.reload()}}catch(e){}}
