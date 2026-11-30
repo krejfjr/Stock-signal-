@@ -2,7 +2,7 @@ name: Daily market scan
 
 on:
   schedule:
-    # 22:30 UTC on weekdays = after the US close (10:30pm UK in winter, 11:30pm in summer), so scores use closing prices and that day's earnings
+    # 22:30 UTC on weekdays = after the US close. Backup only: the Signal Pro job also starts this scan at 22:30 UTC.
     - cron: '30 22 * * 1-5'
   workflow_dispatch:
     inputs:

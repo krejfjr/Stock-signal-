@@ -1,43 +1,66 @@
 name: Signal Pro (every 30 min)
 
+# GitHub's own timer doesn't fire reliably, so this job keeps itself going:
+# it checks prices every 30 minutes (trades only while the US market is open),
+# starts the daily scan after the US close on weekdays, and restarts itself every ~6 hours.
+# The timer below is only a backup to start it again if the chain ever stops.
 on:
-  schedule:
-    # every 30 minutes, 13:00-21:30 UTC on weekdays; the script skips runs when the US market is closed
-    - cron: '*/30 13-21 * * 1-5'
   workflow_dispatch:
     inputs:
       force:
-        description: 'Run even if the US market is closed'
+        description: 'Run one check even if the US market is closed'
         type: boolean
         default: false
+  schedule:
+    - cron: '7 */6 * * *'
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: signal-pro
   cancel-in-progress: false
 
 jobs:
-  check:
+  loop:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Check prices and trade the Signal Pro account
+      - name: Check prices every 30 minutes
         env:
           FINNHUB_KEY: ${{ secrets.FINNHUB_KEY }}
           FORCE: ${{ inputs.force && '1' || '' }}
-        run: node scripts/intraday.js
-      - name: Save results
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "stock-signal-bot"
           git config user.email "stock-signal-bot@users.noreply.github.com"
-          git add data/pro.json 2>/dev/null || true
-          git diff --cached --quiet && exit 0
-          git commit -m "Signal Pro $(date -u +'%F %H:%M')"
-          for i in 1 2 3; do git pull --rebase --autostash && git push && exit 0; sleep 5; done
-          exit 1
+          end=$((SECONDS + 340*60))
+          while :; do
+            git pull -q --rebase --autostash || true
+            node scripts/intraday.js || echo "Check failed, trying again next time"
+            export FORCE=
+            git add data/pro.json 2>/dev/null || true
+            if ! git diff --cached --quiet; then
+              git commit -qm "Signal Pro $(date -u +'%F %H:%M')"
+              for i in 1 2 3; do git pull -q --rebase --autostash && git push -q && break; sleep 10; done
+            fi
+            # weekdays after 22:30 UTC: start the daily scan if it hasn't started today
+            dow=$(date -u +%u); hm=$(date -u +%H%M)
+            if [ "$dow" -le 5 ] && [ "$hm" -ge 2230 ]; then
+              n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/runs?created=>=$(date -u +%F)T22:00:00Z" --jq '.total_count' || echo 1)
+              if [ "$n" = "0" ]; then gh workflow run daily.yml --ref main && echo "Started the daily scan"; fi
+            fi
+            now=$(date -u +%s); next=$(( (now/1800 + 1)*1800 + 60 ))
+            if [ $((SECONDS + next - now)) -ge $end ]; then break; fi
+            sleep $((next - now))
+          done
+      - name: Start the next round
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run intraday.yml --ref main
