@@ -107,6 +107,22 @@ const verdict=s=>s==null?null:s>=6.5?'Buy':s<=3.5?'Sell':'Hold';
 // Average of the latest daily scores (up to 3 days) to stop one noisy day flipping the verdict
 function smooth(hist,today){const xs=(hist||[]).slice(-2).map(x=>x.s);if(today!=null)xs.push(today);return xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null}
 
-const api={UNI,NAMES:Object.fromEntries(UNI),isFin,metr,mom121,buildCtx,scoreOne,autoDCF,intrinsic,peakFlag,verdict,smooth,CATS,median,num};
+// the 11 standard market sectors, with the S&P sector fund that tracks each one
+const SECTORS={
+  Technology:{etf:'XLK',ind:['Technology','Semiconductors','Communications']},
+  Financials:{etf:'XLF',ind:['Banking','Financial Services','Insurance']},
+  'Health Care':{etf:'XLV',ind:['Health Care','Biotechnology','Pharmaceuticals','Life Sciences Tools & Services']},
+  'Consumer Discretionary':{etf:'XLY',ind:['Retail','Hotels, Restaurants & Leisure','Textiles, Apparel & Luxury Goods','Automobiles','Auto Components','Leisure Products','Diversified Consumer Services','Distributors']},
+  'Consumer Staples':{etf:'XLP',ind:['Consumer products','Food Products','Beverages','Tobacco']},
+  Industrials:{etf:'XLI',ind:['Electrical Equipment','Machinery','Aerospace & Defense','Professional Services','Construction','Building','Road & Rail','Commercial Services & Supplies','Trading Companies & Distributors','Logistics & Transportation','Airlines','Industrial Conglomerates','Marine']},
+  Energy:{etf:'XLE',ind:['Energy']},
+  Utilities:{etf:'XLU',ind:['Utilities']},
+  Materials:{etf:'XLB',ind:['Chemicals','Metals & Mining','Packaging']},
+  'Real Estate':{etf:'XLRE',ind:['Real Estate']},
+  'Communication Services':{etf:'XLC',ind:['Media','Telecommunication']}};
+const IND2SEC={};for(const k in SECTORS)for(const i of SECTORS[k].ind)IND2SEC[i]=k;
+const sectorOf=ind=>IND2SEC[ind]||ind||'Other';
+
+const api={SECTORS,sectorOf,UNI,NAMES:Object.fromEntries(UNI),isFin,metr,mom121,buildCtx,scoreOne,autoDCF,intrinsic,peakFlag,verdict,smooth,CATS,median,num};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SignalScore=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
