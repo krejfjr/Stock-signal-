@@ -77,24 +77,27 @@ async function wikiAbout(U){
   for(let i=0;i<todo.length&&Date.now()-t0<12*60e3;i+=2){await Promise.all(todo.slice(i,i+2).map(one));await sleep(250)}
   write('about.json',A);console.log(`Company descriptions: ${n} updated, ${fail} failed${why?' (first: '+why+')':''}, ${Object.keys(A).length} saved`)}
 
+// official GICS sector names from the S&P lists, in the app's naming
+const GICS={'Information Technology':'Technology','Health Care':'Health Care','Financials':'Financials','Consumer Discretionary':'Consumer Discretionary','Consumer Staples':'Consumer Staples','Industrials':'Industrials','Energy':'Energy','Utilities':'Utilities','Materials':'Materials','Real Estate':'Real Estate','Communication Services':'Communication Services'};
+const gics=x=>GICS[(x||'').trim()]||null;
 async function wikiList(page,min){
   const html=await(await fetch('https://en.wikipedia.org/wiki/'+page,{headers:{'User-Agent':'stock-signal (github.com/krejfjr/Stock-signal-)'}})).text();
   let best=[];
   for(const tbl of html.split('<table').slice(1)){const body=tbl.slice(0,tbl.indexOf('</table>')),list=[];
     for(const row of body.split('<tr')){const raw=row.split(/<td[^>]*>/).slice(1),cells=raw.map(c=>c.replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&#39;/g,"'").trim());
-      if(cells.length>=2&&/^[A-Z][A-Z.\-]{0,6}$/.test(cells[0])){const a=(raw[1]||'').match(/href="(?:[^"]*?\/wiki\/|\.\/)([^"#?:]+)"/);list.push([cells[0],cells[1],a?a[1]:null,cells.length>=4?cells[3]:null])}}
+      if(cells.length>=2&&/^[A-Z][A-Z.\-]{0,6}$/.test(cells[0])){const a=(raw[1]||'').match(/href="(?:[^"]*?\/wiki\/|\.\/)([^"#?:]+)"/);list.push([cells[0],cells[1],a?a[1]:null,cells.length>=4?cells[3]:null,cells.length>=3?gics(cells[2]):null])}}
     if(list.length>best.length)best=list}
   if(best.length<min)throw new Error(page+' gave only '+best.length+' rows');return best}
 async function universe(){
   const U=read('universe.json',null);
-  if(U&&U.v===4&&NOW-U.t<WEEK&&U.list&&U.list.length>800)return U.list;
+  if(U&&U.v===5&&NOW-U.t<WEEK&&U.list&&U.list.length>800)return U.list;
   if(process.env.SKIP_WIKI)return U&&U.list||[...SS.UNI,...FOREIGN];
   let large=null,mid=null;
   try{large=await wikiList('List_of_S%26P_500_companies',400)}catch(e){console.log('Could not refresh the S&P 500 list: '+e.message)}
   try{mid=await wikiList('List_of_S%26P_400_companies',300)}catch(e){console.log('Could not refresh the S&P 400 list: '+e.message)}
   const old=U&&U.list||[];
   const list=[...(large||old),...(mid||[]),...FOREIGN];
-  if(large&&mid){write('universe.json',{t:NOW,v:4,list});console.log(`Universe: ${large.length} S&P 500 + ${mid.length} S&P 400 + ${FOREIGN.length} foreign`)}
+  if(large&&mid){write('universe.json',{t:NOW,v:5,list});console.log(`Universe: ${large.length} S&P 500 + ${mid.length} S&P 400 + ${FOREIGN.length} foreign`)}
   return list.length?list:[...SS.UNI,...FOREIGN]}
 
 async function push(title,body,{tags='chart_with_upwards_trend',prio=3}={}){
@@ -123,7 +126,7 @@ async function push(title,body,{tags='chart_with_upwards_trend',prio=3}={}){
     if(full!==false&&due(i,d.earnT)){const e=await api('stock/earnings',{symbol:sym,limit:4});if(Array.isArray(e))d.earn=e.slice(0,4).map(x=>({actual:num(x.actual),estimate:num(x.estimate),period:x.period}));d.earnT=NOW}
     const sh=d.shares;if(sh.length>=2){const a=sh[0],b=sh[sh.length-1],yrs=(b.t-a.t)/(365*DAY);if(yrs>=60/365)d.dil=((b.v/a.v)**(1/yrs)-1)*100}
     return d};
-  for(let i=0;i<U.length;i++){const [sym,name]=U[i];const d=await fetchOne(sym,name,i,P0[sym]||{});if(d)stocks[sym]=d;if(++n%25===0)console.log(`Scanned ${n}/${U.length}`)}
+  for(let i=0;i<U.length;i++){const [sym,name,,,sec]=U[i];const d=await fetchOne(sym,name,i,P0[sym]||{});if(d){d.sec=sec||(P0[sym]&&P0[sym].sec)||SS.sectorOf(d.ind);stocks[sym]=d}if(++n%25===0)console.log(`Scanned ${n}/${U.length}`)}
 
   const ctx=SS.buildCtx(stocks),changes=[];
   for(const sym in stocks){const d=stocks[sym],before=P0[sym]&&P0[sym].sc&&P0[sym].sc.v,sc=SS.scoreOne(sym,d,ctx,null);if(!sc||sc.s==null){d.sc=null;continue}

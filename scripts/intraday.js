@@ -59,7 +59,7 @@ function nyOpen(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{ti
     else if(score!=null&&score<EXIT)why='Score fell to '+score.toFixed(1);
     if(why){const v=h.sh*c;P.cash+=v;P.log.push({t:NOW,k:'Sell',s,sh:h.sh,px:c,pl:v-h.cost,why,sc:score});delete P.pos[s];P.cool[s]=NOW;trades.push('sold '+s+' ('+why+')')}}
   // sector limit: no more than PER_SECTOR stocks from one sector; the lowest-scoring extras are sold
-  const secOf=s=>SS.sectorOf(S[s]&&S[s].ind);
+  const secOf=s=>(S[s]&&S[s].sec)||SS.sectorOf(S[s]&&S[s].ind);
   const bySec={};for(const s of Object.keys(P.pos))(bySec[secOf(s)]=bySec[secOf(s)]||[]).push(s);
   for(const [k,list] of Object.entries(bySec)){if(list.length<=PER_SECTOR)continue;
     for(const s of list.sort((a,b)=>(sc(b)??0)-(sc(a)??0)).slice(PER_SECTOR)){const h=P.pos[s],c=px[s]||h.last;if(!c)continue;

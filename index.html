@@ -257,12 +257,13 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
   <section class="view" id="v-port" hidden></section>
   <section class="view" id="v-track" hidden></section>
   <section class="view" id="v-admin" hidden></section>
+<section class="view" id="v-sector" hidden></section>
   <section class="view" id="v-stock" hidden>
     <div class="stockbar"><button class="ghost" id="back">‹ Back</button><div class="row"><button class="star" id="star" aria-pressed="false">☆ Watchlist</button><button id="toPort">+ Portfolio</button></div></div>
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 37.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 38.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="score.js"></script>
@@ -598,14 +599,35 @@ function sectorsHTML(){const X=S.sec;if(!X||!X.list||!X.list.length)return '';
   const L=X.list.filter(x=>num(x.dp)!==null).sort((a,b)=>b.dp-a.dp);if(!L.length)return '';
   const mx=Math.max(...L.map(x=>Math.abs(x.dp)),0.5),d=new Date(X.t),today=new Date().toDateString()===d.toDateString();
   const when=(today?'':d.toLocaleDateString('en-GB',{weekday:'short'})+' ')+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
-  const row=(x,i)=>`<li style="display:grid;grid-template-columns:minmax(0,1fr) 80px 64px;gap:10px;align-items:center;padding:7px 0">
+  const row=(x,i)=>`<li><a href="#sec-${encodeURIComponent(x.n)}" style="display:grid;grid-template-columns:minmax(0,1fr) 80px 64px 14px;gap:10px;align-items:center;padding:7px 0;color:inherit;text-decoration:none;min-height:30px">
     <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${i<3&&x.dp>0?'<b>':''}${esc(SECSHORT[x.n]||x.n)}${i<3&&x.dp>0?'</b>':''}</span>
     <span style="height:8px;border-radius:4px;background:var(--line);position:relative;overflow:hidden" aria-hidden="true"><span style="position:absolute;top:0;bottom:0;${x.dp>=0?'left:50%':'right:50%'};width:${(Math.abs(x.dp)/mx*50).toFixed(1)}%;background:${x.dp>=0?'var(--buy)':'var(--sell)'};border-radius:4px"></span></span>
-    <span class="${x.dp>=0?'up':'dn'}" style="text-align:right;font-variant-numeric:tabular-nums">${x.dp>=0?'+':''}${f(x.dp,2)}%</span></li>`;
+    <span class="${x.dp>=0?'up':'dn'}" style="text-align:right;font-variant-numeric:tabular-nums">${x.dp>=0?'+':''}${f(x.dp,2)}%</span><span class="muted" aria-hidden="true">›</span></a></li>`;
   const top=L.filter(x=>x.dp>0).slice(0,3).map(x=>SECSHORT[x.n]||x.n);
   return `<div class="card"><div class="head"><h3>Sectors today ${ib('sectors')}</h3><span class="pill">${esc(when)}</span></div>
-  ${top.length?`<p style="margin:0 0 8px">Biggest risers: <b>${esc(top.join(', '))}</b></p>`:`<p style="margin:0 0 8px">No sector is up so far today.</p>`}
+  <p class="muted" style="margin:0 0 6px;font-size:13px">Tap a sector to see its companies.</p>${top.length?`<p style="margin:0 0 8px">Biggest risers: <b>${esc(top.join(', '))}</b></p>`:`<p style="margin:0 0 8px">No sector is up so far today.</p>`}
   <ul style="list-style:none;margin:0;padding:0">${L.map(row).join('')}</ul></div>`}
+
+// ---------- one sector's companies ----------
+const secOfSym=s=>{const d=(S.mk&&S.mk.stocks[s])||S.data[s]||{};return d.sec||SE.sectorOf(d.ind)};
+S.secSort=store.get('ss.secsort','hi');if(!['hi','lo','up','dn'].includes(S.secSort))S.secSort='hi';
+function secList(){if(!S.mk||!S.secSel)return [];
+  const L=Object.keys(S.mk.stocks).filter(s=>secOfSym(s)===S.secSel&&S.data[s]).map(s=>{const sc=score(s),q=S.data[s].q||{};return {s,sc:sc&&sc.s!=null?sc.s:null,dp:num(q.dp),lv:q.live?1:0}});
+  const k=S.secSort,nz=(v,d)=>v==null?d:v;
+  L.sort(k==='hi'?(a,b)=>nz(b.sc,-1)-nz(a.sc,-1):k==='lo'?(a,b)=>nz(a.sc,99)-nz(b.sc,99):k==='up'?(a,b)=>b.lv-a.lv||nz(b.dp,-1e9)-nz(a.dp,-1e9):(a,b)=>b.lv-a.lv||nz(a.dp,1e9)-nz(b.dp,1e9));
+  return L}
+function renderSector(){const el=$('#v-sector');if(!el)return;const n=S.secSel,L=secList();
+  const etf=S.sec&&S.sec.list?S.sec.list.find(x=>x.n===n):null,sc=L.filter(x=>x.sc!=null),avg=sc.length?sc.reduce((t,x)=>t+x.sc,0)/sc.length:null;
+  const nb=sc.filter(x=>x.sc>=6.5).length,ns=sc.filter(x=>x.sc<=3.5).length,live=L.filter(x=>S.data[x.s].q&&S.data[x.s].q.live).length;
+  const tab=(k,t)=>`<button data-secsort="${k}" aria-pressed="${S.secSort===k}">${t}</button>`;
+  el.innerHTML=`<div class="stack-g"><div class="row"><a class="btn" href="#home" style="text-decoration:none">‹ Back</a></div>
+  <div class="card"><div class="head"><h3 style="font-size:24px">${esc(SECSHORT[n]||n)}</h3>${etf&&num(etf.dp)!==null?`<span class="pill ${etf.dp>=0?'up':'dn'}">${etf.dp>=0?'+':''}${f(etf.dp,2)}% today</span>`:''}</div>
+  <p class="muted" style="margin:0">${L.length} companies · average score ${avg!=null?f(avg,1):'—'} · ${nb} Buy · ${ns} Sell</p></div>
+  <div class="card"><div class="tabs" id="secsort" role="group" aria-label="Sort companies">${tab('hi','Highest score')}${tab('lo','Lowest score')}${tab('up','Top gainers')}${tab('dn','Top losers')}</div>
+  ${(S.secSort==='up'||S.secSort==='dn')&&live<L.length?`<p class="muted" style="margin:8px 0 0;font-size:13px">Live prices loaded for ${live} of ${L.length}; they’re listed first. The rest load over the next few minutes; until then they show the last trading day’s change in grey, below.</p>`:''}
+  ${L.length?`<ul class="rows">${L.map((x,i)=>rankRow(x.s,i,x.sc==null||x.sc>=5)).join('')}</ul>`:'<div class="empty">No companies in this sector yet.</div>'}</div>
+  <p class="muted">Sector from the official S&amp;P list where available (GICS), otherwise grouped from the company’s industry.</p></div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-secsort]');if(!b)return;S.secSort=b.dataset.secsort;store.set('ss.secsort',S.secSort);renderSector();refreshQuotes()});
 
 function renderHome(){
   const el=$('#v-home');if(el.contains(document.activeElement)&&document.activeElement.matches('input'))return;
@@ -1005,13 +1027,13 @@ async function extrasFor(sym){const d=S.data[sym];if(!live()||!d||!d.loaded||d.l
 function softRender(){const a=document.activeElement;if(a&&a.closest&&a.closest('#detail .calc')){updateLive();renderExtras();return}const y=scrollY;renderDetail();scrollTo(0,y)}
 
 // ---------- routing ----------
-function show(v){const changed=S.view!==v;S.view=v;if(v!=='stock')wsClose();if(changed&&live()&&v!=='stock')setTimeout(refreshQuotes,50);for(const x of ['home','watch','port','track','admin','stock'])$('#v-'+x).hidden=x!==v;
+function show(v){const changed=S.view!==v;S.view=v;if(v!=='stock')wsClose();if(changed&&live()&&v!=='stock')setTimeout(refreshQuotes,50);for(const x of ['home','watch','port','track','admin','stock','sector'])$('#v-'+x).hidden=x!==v;
   for(const a of document.querySelectorAll('.nav a'))if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   hideTip();if(v==='home')renderHome();else if(v==='watch')renderWatch();else if(v==='port')renderPort();else if(v==='track')renderTrack();else if(v==='admin')renderAdmin()}
-function route(){let h='home';try{h=decodeURIComponent(location.hash.slice(1))||'home'}catch(e){}if(h.startsWith('s-')){const sym=h.slice(2).toUpperCase();if(/^[A-Z0-9][A-Z0-9.\-]{0,11}$/.test(sym)){openStock(sym);return}h='home'}show(['home','watch','port','track','admin'].includes(h)?h:'home');scrollTo(0,0)}
+function route(){let h='home';try{h=decodeURIComponent(location.hash.slice(1))||'home'}catch(e){}if(h.startsWith('s-')){const sym=h.slice(2).toUpperCase();if(/^[A-Z0-9][A-Z0-9.\-]{0,11}$/.test(sym)){openStock(sym);return}h='home'}if(h.startsWith('sec-')&&SE.SECTORS[h.slice(4)]){S.secSel=h.slice(4);show('sector');renderSector();scrollTo(0,0);return}show(['home','watch','port','track','admin'].includes(h)?h:'home');scrollTo(0,0)}
 addEventListener('hashchange',route);
 const openSym=s=>{location.hash='s-'+encodeURIComponent(s)};
-function renderCurrent(){if(S.view==='home')renderHome();else if(S.view==='watch')renderWatch();else if(S.view==='port')renderPort();else if(S.view==='track')renderTrack();else if(S.view==='stock')updateLive()}
+function renderCurrent(){if(S.view==='home')renderHome();else if(S.view==='watch')renderWatch();else if(S.view==='port')renderPort();else if(S.view==='track')renderTrack();else if(S.view==='sector')renderSector();else if(S.view==='stock')updateLive()}
 
 // ---------- loading and auto-refresh ----------
 let lastFull=0,busy=false;
@@ -1024,8 +1046,8 @@ async function loadAll(){
 let rqBusy=false;
 async function refreshQuotes(){if(!live()||rqBusy)return;rqBusy=true;
   // what's on screen first; skip prices fetched in the last minute, so a busy moment never leaves the same stocks out every time
-  const v=S.view,syms=v==='track'?[...Object.keys(S.paper?S.paper.pos:{}),...Object.keys(S.pro?S.pro.pos:{})]:v==='watch'?S.list:v==='port'?S.port.map(h=>h.s):v==='stock'?[]:v==='home'?(()=>{const r=ranked();return [...r.buys.slice(0,6).map(x=>x.s),...r.sells.slice(0,6).map(x=>x.s),...active()]})():active();
-  const now=Date.now(),due=[...new Set(syms)].filter(s=>S.data[s]&&!(S.data[s].qT>now-60000)).slice(0,20);
+  const v=S.view,syms=v==='track'?[...Object.keys(S.paper?S.paper.pos:{}),...Object.keys(S.pro?S.pro.pos:{})]:v==='watch'?S.list:v==='port'?S.port.map(h=>h.s):v==='stock'?[]:v==='sector'?secList().map(x=>x.s):v==='home'?(()=>{const r=ranked();return [...r.buys.slice(0,6).map(x=>x.s),...r.sells.slice(0,6).map(x=>x.s),...active()]})():active();
+  const now=Date.now(),due=[...new Set(syms)].filter(s=>S.data[s]&&!(S.data[s].qT>now-60000)).slice(0,v==='sector'?25:20);
   try{if(v==='track'&&(S.paper||S.pro)&&!(S.spyT>now-60000))await getSpy();
     for(const sym of due){try{await liveQuote(sym)}catch(e){S.err=e.message;if(/rejected the key|reach Finnhub|Rate limit/.test(e.message))break}}
     if(S.paper)paperMark()}finally{rqBusy=false}
@@ -1043,7 +1065,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=37;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
+const APPV=38;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
   if(m&&+m[1]>APPV){let last=0;try{last=+sessionStorage.getItem('ss.reload')||0}catch(e){}if(Date.now()-last<6e4)return;try{sessionStorage.setItem('ss.reload',Date.now())}catch(e){}
     if('caches' in window){try{const c=await caches.open('signal-v1'),base=location.origin+location.pathname.replace(/index\.html$/,'');await c.put(new Request(base+'index.html'),new Response(t,{headers:{'content-type':'text/html'}}));const sc=await fetch('score.js?v='+Date.now(),{cache:'no-store'});if(sc.ok)await c.put(new Request(base+'score.js'),sc)}catch(e){}}
     location.reload()}}catch(e){}}
