@@ -262,7 +262,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 35.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 36.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="score.js"></script>
@@ -989,7 +989,7 @@ async function extrasFor(sym){const d=S.data[sym];if(!live()||!d||!d.loaded||d.l
 function softRender(){const a=document.activeElement;if(a&&a.closest&&a.closest('#detail .calc')){updateLive();renderExtras();return}const y=scrollY;renderDetail();scrollTo(0,y)}
 
 // ---------- routing ----------
-function show(v){S.view=v;if(v!=='stock')wsClose();for(const x of ['home','watch','port','track','admin','stock'])$('#v-'+x).hidden=x!==v;
+function show(v){const changed=S.view!==v;S.view=v;if(v!=='stock')wsClose();if(changed&&live()&&v!=='stock')setTimeout(refreshQuotes,50);for(const x of ['home','watch','port','track','admin','stock'])$('#v-'+x).hidden=x!==v;
   for(const a of document.querySelectorAll('.nav a'))if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   hideTip();if(v==='home')renderHome();else if(v==='watch')renderWatch();else if(v==='port')renderPort();else if(v==='track')renderTrack();else if(v==='admin')renderAdmin()}
 function route(){let h='home';try{h=decodeURIComponent(location.hash.slice(1))||'home'}catch(e){}if(h.startsWith('s-')){const sym=h.slice(2).toUpperCase();if(/^[A-Z0-9][A-Z0-9.\-]{0,11}$/.test(sym)){openStock(sym);return}h='home'}show(['home','watch','port','track','admin'].includes(h)?h:'home');scrollTo(0,0)}
@@ -1007,9 +1007,11 @@ async function loadAll(){
   if(live()){await refreshQuotes();scan()}}
 let rqBusy=false;
 async function refreshQuotes(){if(!live()||rqBusy)return;rqBusy=true;
-  const v=S.view,syms=v==='track'?[...Object.keys(S.paper?S.paper.pos:{}),...Object.keys(S.pro?S.pro.pos:{})]:v==='watch'?S.list:v==='port'?S.port.map(h=>h.s):v==='stock'?[]:v==='home'?(()=>{const r=ranked();return [...active(),...r.buys.slice(0,5).map(x=>x.s),...r.sells.slice(0,5).map(x=>x.s)]})():active();
-  try{if(v==='track'&&(S.paper||S.pro))await getSpy();
-    for(const sym of [...new Set(syms)].slice(0,25)){try{await liveQuote(sym)}catch(e){S.err=e.message;if(/rejected the key|reach Finnhub|Rate limit/.test(e.message))break}}
+  // what's on screen first; skip prices fetched in the last minute, so a busy moment never leaves the same stocks out every time
+  const v=S.view,syms=v==='track'?[...Object.keys(S.paper?S.paper.pos:{}),...Object.keys(S.pro?S.pro.pos:{})]:v==='watch'?S.list:v==='port'?S.port.map(h=>h.s):v==='stock'?[]:v==='home'?(()=>{const r=ranked();return [...r.buys.slice(0,6).map(x=>x.s),...r.sells.slice(0,6).map(x=>x.s),...active()]})():active();
+  const now=Date.now(),due=[...new Set(syms)].filter(s=>S.data[s]&&!(S.data[s].qT>now-60000)).slice(0,20);
+  try{if(v==='track'&&(S.paper||S.pro)&&!(S.spyT>now-60000))await getSpy();
+    for(const sym of due){try{await liveQuote(sym)}catch(e){S.err=e.message;if(/rejected the key|reach Finnhub|Rate limit/.test(e.message))break}}
     if(S.paper)paperMark()}finally{rqBusy=false}
   recordP();stamp();renderCurrent()}
 async function refreshRanks(){if(!live()||S.view!=='home'||document.hidden)return;const r=ranked(),act=active();
@@ -1025,7 +1027,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=35;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
+const APPV=36;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
   if(m&&+m[1]>APPV){let last=0;try{last=+sessionStorage.getItem('ss.reload')||0}catch(e){}if(Date.now()-last<6e4)return;try{sessionStorage.setItem('ss.reload',Date.now())}catch(e){}
     if('caches' in window){try{const c=await caches.open('signal-v1'),base=location.origin+location.pathname.replace(/index\.html$/,'');await c.put(new Request(base+'index.html'),new Response(t,{headers:{'content-type':'text/html'}}));const sc=await fetch('score.js?v='+Date.now(),{cache:'no-store'});if(sc.ok)await c.put(new Request(base+'score.js'),sc)}catch(e){}}
     location.reload()}}catch(e){}}
