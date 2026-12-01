@@ -14,7 +14,12 @@ const read=(f,d)=>{try{return JSON.parse(fs.readFileSync(path.join(DATA,f),'utf8
 const HIST=read('hist.json',{}); // full P/E and margin history, kept on the server only
 const write=(f,v)=>fs.writeFileSync(path.join(DATA,f),JSON.stringify(v,(k,x)=>typeof x==='number'&&!Number.isInteger(x)?+x.toFixed(4):x));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const num=SS.num,NOW=+process.env.NOW_MS||Date.now(),TODAY=new Date(NOW).toISOString().slice(0,10),DAY=864e5,WEEK=7*DAY;
+// the US trading day whose closing prices this run uses: today in New York after 4pm on a weekday, otherwise the previous weekday,
+// so a late or repeated run never counts as a new day
+function sessionDate(t){const ny=new Date(new Date(t).toLocaleString('en-US',{timeZone:'America/New_York'}));
+  if(!(ny.getDay()>=1&&ny.getDay()<=5&&ny.getHours()>=16))do{ny.setDate(ny.getDate()-1)}while(ny.getDay()===0||ny.getDay()===6);
+  return ny.getFullYear()+'-'+String(ny.getMonth()+1).padStart(2,'0')+'-'+String(ny.getDate()).padStart(2,'0')}
+const num=SS.num,NOW=+process.env.NOW_MS||Date.now(),TODAY=sessionDate(NOW),DAY=864e5,WEEK=7*DAY;
 const safeName=s=>s.replace(/[^A-Z0-9.\-]/gi,'_');
 
 const calls=[];
