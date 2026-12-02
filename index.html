@@ -263,7 +263,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 38.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 39.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="score.js"></script>
@@ -398,7 +398,7 @@ function renderDetail(){
   const m=d.m,dc=dcfOf(sym),pc=v=>v!=null?f(v)+'%':'—',usd=v=>v!=null?'$'+f(v,2):'—';
   const groups=[['Value',[['pe','P/E',f(m.pe)],['peg','PEG',(m.pe>0&&m.epsG>0)?f(m.pe/Math.min(m.epsG,50),2):'—'],['pfcf','Price / FCF',f(m.pfcf)],['ps','Price / sales',f(m.ps)]]],
     ['Earnings and quality',[['eps','EPS',usd(m.eps)],['epsg','EPS growth',m.epsG!=null?f(m.epsG,0)+'%':'—'],['margin','Net margin',pc(m.margin)],['roe','ROE',pc(m.roe)]]],
-    ['Safety and size',[['de','Debt / equity',f(m.de,2)],['mcap','Market cap',m.mcap?'$'+f(m.mcap/1e6,2)+'T':'—'],['div','Dividend yield',m.div!=null?f(m.div,2)+'%':'—']]],
+    ['Safety and size',[['de','Debt / equity',f(m.de,2)],['mcap','Market cap',fmtCap(m.mcap)],['div','Dividend yield',m.div!=null?f(m.div,2)+'%':'—']]],
     ['Price trend',[['hi','52-week high',usd(m.hi)],['hi','52-week low',usd(m.lo)],['mom','12-month trend',SE.mom121(m)!=null?(SE.mom121(m)>=0?'+':'')+f(SE.mom121(m),0)+'%':'—']]]];
   const sl=(k,min,max,st)=>`<label for="d-${k}"><span>${esc(G[k][0].split(' (')[0])} ${ib(k)}</span><output id="o-${k}">${esc(dc[k])}%</output></label><input type="range" id="d-${k}" data-k="${k}" min="${min}" max="${max}" step="${st}" value="${esc(dc[k])}">`;
   let recH='';
@@ -973,6 +973,8 @@ function pxTick(silent){const d=S.data[PX.sym];if(!PX.v||!PX.v.length||!d||!d.q|
   if(PX.basic){const today=new Date().toISOString().slice(0,10);if(l.t.slice(0,10)!==today)PX.v.push({t:today,o:c,h:c,l:c,c,vol:0});else{l.c=l.h=l.l=c}}
   else{l.c=c;if(c>l.h)l.h=c;if(c<l.l)l.l=c}
   if(!silent&&Date.now()-pxT>1000){pxT=Date.now();drawPx()}}
+// market value (stored in millions of dollars): trillions, billions or millions, whichever reads best
+const fmtCap=m=>!(m>0)?'—':m>=1e6?'$'+f(m/1e6,2)+'T':m>=1e5?'$'+f(m/1e3,0)+'B':m>=1e3?'$'+f(m/1e3,1)+'B':'$'+f(m,0)+'M';
 const fmtVol=v=>v>=1e9?f(v/1e9,1)+'B':v>=1e6?f(v/1e6,1)+'M':v>=1e3?f(v/1e3,0)+'K':f(v,0);
 const fmtT=(t,r)=>{const d=new Date(t.replace(' ','T'));return /min/.test(PRANGES[r].i)?(r==='1D'?t.slice(11,16):d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' '+t.slice(11,16)):d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:r==='1Y'||r==='5Y'?'2-digit':undefined})};
 // starting point for the change shown: yesterday's close for the 1-day chart, otherwise the first price in the range
@@ -1065,7 +1067,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=38;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
+const APPV=39;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
   if(m&&+m[1]>APPV){let last=0;try{last=+sessionStorage.getItem('ss.reload')||0}catch(e){}if(Date.now()-last<6e4)return;try{sessionStorage.setItem('ss.reload',Date.now())}catch(e){}
     if('caches' in window){try{const c=await caches.open('signal-v1'),base=location.origin+location.pathname.replace(/index\.html$/,'');await c.put(new Request(base+'index.html'),new Response(t,{headers:{'content-type':'text/html'}}));const sc=await fetch('score.js?v='+Date.now(),{cache:'no-store'});if(sc.ok)await c.put(new Request(base+'score.js'),sc)}catch(e){}}
     location.reload()}}catch(e){}}
