@@ -47,7 +47,11 @@ async function quotes(list,hist){
   const out={};let n=0;
   for(const [t,name,ix] of list){
     const res=await yahoo(t,hist?'1y':'1d');n++;
-    if(res&&res.meta){const m=res.meta,c=num(m.regularMarketPrice),pc=num(hist?m.previousClose:m.chartPreviousClose)??num(m.previousClose);
+    if(res&&res.meta){const m=res.meta,c=num(m.regularMarketPrice);let pc=hist?null:num(m.chartPreviousClose)??num(m.previousClose);
+      if(hist&&res.timestamp&&res.indicators&&res.indicators.quote&&res.indicators.quote[0]){   // previous close from the daily closes
+        const ts=res.timestamp,cl=res.indicators.quote[0].close,day=x=>new Date(x*1000).toLocaleDateString('en-GB',{timeZone:'Europe/London'});
+        const idx=ts.map((x,k)=>k).filter(k=>num(cl[k])>0),last=idx[idx.length-1];
+        if(last!=null){const k=day(ts[last])===day(m.regularMarketTime)?idx[idx.length-2]:last;pc=k!=null?num(cl[k]):null}}
       if(c>0){const toGBX=/^GBP$/.test(m.currency)?100:1;   // a few UK listings are quoted in pounds, not pence
         out[t+'.L']={n:name,ix,c:+(c*toGBX).toFixed(2),pc:pc>0?+(pc*toGBX).toFixed(2):null,dp:pc>0?+((c/pc-1)*100).toFixed(2):null,tm:m.regularMarketTime||null};
         if(hist&&res.timestamp&&res.indicators&&res.indicators.quote&&res.indicators.quote[0]){const cl=res.indicators.quote[0].close;
@@ -61,7 +65,8 @@ async function quotes(list,hist){
   const list=await members();
   if(!list.length){console.log('No UK members.');return}
   // a year of daily closes once a day (after London closes), otherwise just today's price
-  const old0=read('uk.json',{}),hist=!!process.env.UK_HISTORY||!old0.histT||NOW-old0.histT>20*36e5;
+  const old0=read('uk.json',{}),ld=new Date(new Date(NOW).toLocaleString('en-US',{timeZone:'Europe/London'})),lm=ld.getHours()*60+ld.getMinutes();
+  const hist=!!process.env.UK_HISTORY||!old0.histT||(lm>=16*60+40&&NOW-old0.histT>12*36e5);
   const q=await quotes(list,hist),n=Object.keys(q).length;
   console.log(`UK prices: ${n} of ${list.length}`);
   if(n<list.length*0.5){console.log('Too few prices, keeping the previous file.');return}

@@ -1,4 +1,4 @@
-name: UK prices (manual)
+name: UK prices (manual, the Signal Pro job also runs this every 30 min while London is open)
 
 on:
   workflow_dispatch:
@@ -16,6 +16,8 @@ jobs:
         with:
           node-version: '20'
       - run: node scripts/uk.js
+        env:
+          UK_HISTORY: '1'
       - name: Save
         run: |
           git config user.name "stock-signal-bot"

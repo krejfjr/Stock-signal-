@@ -263,7 +263,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. Prices in US dollars; free Finnhub data covers mainly US-listed stocks. Version 39.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London prices (FTSE 100 and 250) in pence from Yahoo Finance, delayed about 15 minutes. Version 40.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="score.js"></script>
@@ -353,7 +353,7 @@ async function api(path,params={},bg){
   return r.json();
 }
 const series=a=>Array.isArray(a)?a.filter(x=>num(x.v)!==null&&x.period).map(x=>({t:new Date(x.period),v:x.v})).sort((a,b)=>a.t-b.t).slice(-40):[];
-async function loadFull(sym){
+async function loadFull(sym){if(isUK(sym)){if(S.data[sym]&&S.data[sym].uk)return;throw new Error('No London price for '+sym+' yet. It appears after the next update.')}
   if(!live()){S.data[sym]=DEMO[sym]?structuredClone(DEMO[sym]):{name:sym,q:{},m:{},rec:null};return}
   const q=await api('quote',{symbol:sym});
   const [mt,p,rc]=await Promise.all([api('stock/metric',{symbol:sym,metric:'all'}).catch(()=>({})),api('stock/profile2',{symbol:sym}).catch(()=>({})),api('stock/recommendation',{symbol:sym}).catch(()=>[])]);
@@ -395,6 +395,7 @@ function score(sym){const d=S.data[sym];if(!d||!d.q||!d.q.c)return null;const sc
 function renderDetail(){
   const sym=S.sel,d=sym&&S.data[sym],el=$('#detail');
   if(!d){el.innerHTML='<p class="muted">Pick a stock from the watchlist.</p>';return}
+  if(isUK(sym)){renderUK(sym,d,el);return}
   const m=d.m,dc=dcfOf(sym),pc=v=>v!=null?f(v)+'%':'—',usd=v=>v!=null?'$'+f(v,2):'—';
   const groups=[['Value',[['pe','P/E',f(m.pe)],['peg','PEG',(m.pe>0&&m.epsG>0)?f(m.pe/Math.min(m.epsG,50),2):'—'],['pfcf','Price / FCF',f(m.pfcf)],['ps','Price / sales',f(m.ps)]]],
     ['Earnings and quality',[['eps','EPS',usd(m.eps)],['epsg','EPS growth',m.epsG!=null?f(m.epsG,0)+'%':'—'],['margin','Net margin',pc(m.margin)],['roe','ROE',pc(m.roe)]]],
@@ -520,7 +521,7 @@ const metr=SignalScore.metr;
 S.mk=null;S.srv=false;S.srvPaper=false;S.srvTrack=false;
 const convH=h=>h?{pe:(h.pe||[]).map(x=>({t:new Date(x.t),v:x.v})),margin:(h.margin||[]).map(x=>({t:new Date(x.t),v:x.v}))}:{};
 async function getJSON(f){for(const base of [/^https?:\/\/(127\.0\.0\.1|localhost)/.test(location.href)?'data/':'https://raw.githubusercontent.com/krejfjr/Stock-signal-/main/data/','data/']){try{const r=await fetch(base+f+'?v='+Math.floor(Date.now()/12e4),{cache:'no-store'});if(r.ok)return await r.json()}catch(e){}}return null}
-async function loadMarket(){if(!live())return false;const mk=await getJSON('market.json');if(!mk||!mk.stocks)return false;S.mk=mk;getJSON('sectors.json').then(x=>{if(x&&x.list){S.sec=x;if(S.view==='home')renderHome()}});
+async function loadMarket(){if(!live())return false;const mk=await getJSON('market.json');if(!mk||!mk.stocks)return false;S.mk=mk;getJSON('sectors.json').then(x=>{if(x&&x.list){S.sec=x;if(S.view==='home')renderHome()}});getJSON('uk.json').then(u=>{if(u&&u.stocks){S.uk=u;hydrateUK();renderCurrent()}});
   for(const s in mk.stocks){const x=mk.stocks[s],o=S.data[s];if(o&&o.loaded&&!o.lite&&!o.fromMk)continue;
     S.data[s]={...x,hist:convH(x.hist),q:o&&o.q&&o.q.c&&!o.fromMk?o.q:x.q,lite:true,fromMk:true,loaded:mk.t,peers:o&&o.peers,ern:o&&o.ern,news:o&&o.news}}
   if(mk.spy&&mk.spy.c&&!S.spy)S.spy=mk.spy.c;
@@ -569,7 +570,13 @@ const sgn$=v=>v==null?'—':(v>=0?'+':'−')+'$'+f(Math.abs(v),2);
 S.cur=store.get('ss.cur','USD');S.fx=null;{const c=store.get('ss.fx',null);if(c&&c.r)S.fx=c.r}
 const pc=()=>S.cur==='GBP'&&S.fx?{s:'£',r:S.fx}:{s:'$',r:1};
 const pm=(v,d=2)=>v==null||!isFinite(v)?'—':pc().s+f(v*pc().r,d);
+// London shares (ticker ending .L) are priced in pence; everything else in dollars
+const isUK=s=>/\.L$/.test(s||'');
+const money=(s,v,d=2)=>v==null||!isFinite(v)?'—':isUK(s)?f(v,d)+'p':'$'+f(v,d);
+const toUSD=(s,v)=>v==null?null:isUK(s)?(S.fx?v/100/S.fx:null):v;
 const psg=v=>v==null||!isFinite(v)?'—':(v>=0?'+':'−')+pc().s+f(Math.abs(v)*pc().r,2);
+function hydrateUK(){const u=S.uk;if(!u)return;const fresh=Date.now()-u.t<45*6e4;
+  for(const [s,x] of Object.entries(u.stocks)){const o=S.data[s];S.data[s]={...(o||{}),name:x.n,ix:x.ix,uk:1,loaded:true,m:{},q:{c:x.c,dp:x.dp,pc:x.pc,t:x.tm,live:fresh?1:0}}}}
 async function loadFx(){if(S.mk&&S.mk.fx&&S.mk.fx.GBP){S.fx=S.mk.fx.GBP;store.set('ss.fx',{r:S.fx,t:Date.now()})}
   const c=store.get('ss.fx',null);if(c&&Date.now()-c.t<12*36e5&&c.r){S.fx=c.r;return}
   try{const j=await(await fetch('https://api.frankfurter.app/latest?from=USD&to=GBP')).json();if(j&&j.rates&&num(j.rates.GBP)){S.fx=j.rates.GBP;store.set('ss.fx',{r:S.fx,t:Date.now()})}}catch(e){}}
@@ -578,7 +585,7 @@ const qDay=q=>{if(q.live)return '';if(!q.t)return ' last close';const t=q.t*1000
 const chg=q=>{if(!q||q.dp==null)return '';const lbl=qDay(q);return `<span class="${lbl?'muted':q.dp>=0?'up':'dn'}" style="font-size:13px"${lbl?' title="Change on the last day of trading"':''}>${(q.dp>=0?'+':'')+f(q.dp,2)}%${esc(lbl)}</span>`};
 const scoreChip=sym=>{const sc=S.data[sym]&&S.data[sym].q&&S.data[sym].q.c?score(sym):null;return `<span class="sc b-${sc&&sc.v||'n'}">${sc&&sc.s!=null?f(sc.s,1):'—'}</span>`};
 const searchHTML=id=>`<div class="srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" class="sq" id="sq-${id}" placeholder="Search any US stock" autocomplete="off" aria-label="Search stocks"><ul class="res"></ul></div>`;
-function rankRow(s,i,best){const d=S.data[s],sc=score(s);return `<li class="rw" data-open="${esc(s)}" tabindex="0"><span class="rk">${i+1}</span><div class="co">${logo(s)}<div style="min-width:0"><div class="tk">${esc(s)}</div><div class="nm">${esc(d.name)}</div><div class="why">${esc(why(sc,best))}</div></div></div><div class="px">${d.q.c?'$'+f(d.q.c,2):'—'}<br>${chg(d.q)}</div>${scoreChip(s)}</li>`}
+function rankRow(s,i,best){const d=S.data[s],sc=score(s);return `<li class="rw" data-open="${esc(s)}" tabindex="0"><span class="rk">${i+1}</span><div class="co">${logo(s)}<div style="min-width:0"><div class="tk">${esc(s)}</div><div class="nm">${esc(d.name)}</div><div class="why">${esc(why(sc,best))}</div></div></div><div class="px">${money(s,d.q.c)}<br>${chg(d.q)}</div>${scoreChip(s)}</li>`}
 
 // ---------- home ----------
 const uniSyms=()=>S.mk?Object.keys(S.mk.stocks):UNI.map(u=>u[0]);
@@ -607,6 +614,31 @@ function sectorsHTML(){const X=S.sec;if(!X||!X.list||!X.list.length)return '';
   return `<div class="card"><div class="head"><h3>Sectors today ${ib('sectors')}</h3><span class="pill">${esc(when)}</span></div>
   <p class="muted" style="margin:0 0 6px;font-size:13px">Tap a sector to see its companies.</p>${top.length?`<p style="margin:0 0 8px">Biggest risers: <b>${esc(top.join(', '))}</b></p>`:`<p style="margin:0 0 8px">No sector is up so far today.</p>`}
   <ul style="list-style:none;margin:0;padding:0">${L.map(row).join('')}</ul></div>`}
+
+// ---------- London shares: price only ----------
+S.ukr=store.get('ss.ukr','3M');
+function renderUK(sym,d,el){const q=d.q||{},R={'1M':31,'3M':92,'6M':183,'1Y':366};if(!R[S.ukr])S.ukr='3M';
+  el.innerHTML=`<div class="hero"><div><div class="co" style="margin-bottom:6px">${logo(sym,48)}<div><div class="muted">${esc(sym.replace(/\.L$/,''))} · London Stock Exchange${d.ix?' · '+esc(d.ix):''}</div><h2>${esc(d.name)}</h2></div></div>
+    <div class="big" style="margin-top:8px">${money(sym,q.c)}</div><div>${chg(q)}${q.c&&S.fx?` <span class="muted" style="font-size:13px">${chg(q)?'· ':''}about ${pm(toUSD(sym,q.c))} a share</span>`:''}</div></div></div>
+  <section><div class="tabs" id="ukr" style="margin:12px 0 0">${Object.keys(R).map(k=>`<button data-ukr="${k}" aria-pressed="${S.ukr===k}">${k}</button>`).join('')}</div>
+  <div id="ukinfo" style="margin-top:8px"></div><div class="fig" style="min-height:240px"><svg id="ukchart" role="img" aria-label="Share price chart"></svg></div></section>
+  <p class="note">London share: price only, no score. Prices are in pence, delayed about 15 minutes, and update every 30 minutes while London is open (8am to 4:30pm). Source: Yahoo Finance. The chart shows daily closing prices.</p>`;
+  drawUK(sym,R[S.ukr])}
+let ukRO;
+async function drawUK(sym,days){const svg=$('#ukchart');if(ukRO)ukRO.disconnect();if(!svg)return;
+  S.ukp=S.ukp||{};let h=S.ukp[sym];if(!h){h=await getJSON('ukp/'+sym.replace(/[^A-Za-z0-9.\-]/g,'_')+'.json');if(h&&h.c)S.ukp[sym]=h}
+  if(S.sel!==sym||!$('#ukchart'))return;
+  if(!h||!h.c||h.c.length<2){svg.innerHTML='';$('#ukinfo').innerHTML='<p class="muted">The price history appears after London’s next close.</p>';return}
+  const cut=Date.now()/1000-days*864e2,pts=h.d.map((t,i)=>({t,c:h.c[i]})).filter(p=>p.t>=cut);const q=S.data[sym].q;if(q&&q.c&&q.live)pts.push({t:Date.now()/1000,c:q.c});
+  if(pts.length<2)return;const a=pts[0].c,b=pts[pts.length-1].c,ch=b-a,up=ch>=0,col=up?'var(--buy)':'var(--sell)';
+  $('#ukinfo').innerHTML=`<b class="${up?'up':'dn'}">${ch>=0?'+':'−'}${f(Math.abs(ch),2)}p (${pct((b/a-1)*100)})</b> <span class="muted">over ${esc(S.ukr)}</span>`;
+  const draw=()=>{const W=svg.clientWidth,H=svg.clientHeight||240,L=8,R2=56,T=10,B=22,vs=pts.map(p=>p.c),lo=Math.min(...vs),hi=Math.max(...vs),t0=pts[0].t,t1=pts[pts.length-1].t;
+    const X=t=>L+(W-L-R2)*(t-t0)/(t1-t0||1),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo||1)),path=pts.map((p,i)=>(i?'L':'M')+X(p.t).toFixed(1)+','+Y(p.c).toFixed(1)).join('');
+    svg.innerHTML=[hi,(hi+lo)/2,lo].map(v=>`<line x1="${L}" x2="${W-R2}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W-R2+6}" y="${Y(v)+4}" font-size="12" fill="var(--mut)">${esc(f(v,v>=1000?0:1))}p</text>`).join('')
+      +`<path d="${path} L${X(t1).toFixed(1)},${H-B} L${X(t0).toFixed(1)},${H-B}Z" fill="${col}" opacity=".08"/><path d="${path}" fill="none" stroke="${col}" stroke-width="2.2"/>`
+      +`<text x="${L}" y="${H-6}" font-size="12" fill="var(--mut)">${esc(new Date(t0*1000).toLocaleDateString('en-GB',{day:'numeric',month:'short'}))}</text><text x="${W-R2}" y="${H-6}" font-size="12" text-anchor="end" fill="var(--mut)">${esc(new Date(t1*1000).toLocaleDateString('en-GB',{day:'numeric',month:'short'}))}</text>`};
+  ukRO=new ResizeObserver(draw);ukRO.observe(svg)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ukr]');if(!b)return;S.ukr=b.dataset.ukr;store.set('ss.ukr',S.ukr);renderDetail()});
 
 // ---------- one sector's companies ----------
 const secOfSym=s=>{const d=(S.mk&&S.mk.stocks[s])||S.data[s]||{};return d.sec||SE.sectorOf(d.ind)};
@@ -698,13 +730,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-pr]');if(!
 
 // ---------- portfolio ----------
 function portStats(){let val=0,cost=0,day=0;
-  const rows=S.port.map((h,i)=>{const d=S.data[h.s],c=d&&d.q&&d.q.c,dp=d&&d.q&&d.q.dp,v=c?c*h.sh:null;
-    if(v!=null){val+=v;cost+=h.px*h.sh;if(dp!=null&&d.q.live)day+=v-v/(1+dp/100)}
-    return{...h,i,c,v,pl:v!=null?v-h.px*h.sh:null,plp:v!=null&&h.px>0?(c/h.px-1)*100:null}});
+  const rows=S.port.map((h,i)=>{const d=S.data[h.s],c=d&&d.q&&d.q.c,dp=d&&d.q&&d.q.dp,cu=toUSD(h.s,c),v=cu!=null&&c?cu*h.sh:null,pu=toUSD(h.s,h.px);
+    if(v!=null){val+=v;cost+=pu*h.sh;if(dp!=null&&d.q.live)day+=v-v/(1+dp/100)}
+    return{...h,i,c,v,pl:v!=null?v-pu*h.sh:null,plp:v!=null&&h.px>0?(c/h.px-1)*100:null}});
   rows.forEach(r=>r.w=val>0&&r.v!=null?r.v/val*100:null);
   let ss=0,sw=0;rows.forEach(r=>{const sc=r.c?score(r.s):null;if(sc&&sc.s!=null&&r.v){ss+=sc.s*r.v;sw+=r.v}});
   return{rows,val,cost,day,pl:val-cost,plp:cost?(val/cost-1)*100:null,score:sw?ss/sw:null}}
 function advise(r){
+  if(isUK(r.s))return r.w>30?{a:'Trim',c:'a-trim',w:`${f(r.w,0)}% of your money is in this one stock; selling some lowers your risk`,lv:''}:{a:'Price only',c:'a-n',w:'London share: no score',lv:''};
   const d=S.data[r.s],sc=r.c?score(r.s):null,iv=r.c?intrinsic(dcfOf(r.s)):null;
   const lv=iv?`Fair value about $${f(iv.v,0)} · buy below $${f(iv.v*0.85,0)} · consider selling above $${f(iv.v*1.2,0)}`:'';
   if(!sc||sc.s==null)return{a:'Hold',c:'a-n',w:'Not enough data yet',lv};
@@ -721,9 +754,9 @@ function renderPort(){
   const form=`<div class="card"><h3>${e?'Edit holding':'Add a holding'}</h3><form class="form" id="pform" novalidate>
     <div class="full"><label for="pf-s">Ticker</label><input type="text" id="pf-s" autocapitalize="characters" autocomplete="off" placeholder="e.g. AAPL" value="${esc(e?e.s:S.prefill)}"></div>
     <div><label for="pf-n">Shares</label><input type="number" id="pf-n" step="any" min="0" inputmode="decimal" value="${e?esc(e.sh):''}"></div>
-    <div><label for="pf-p">Average price paid ($)</label><input type="number" id="pf-p" step="any" min="0" inputmode="decimal" value="${e?esc(e.px):''}"></div>
+    <div><label for="pf-p">Average price paid ($, or pence for London)</label><input type="number" id="pf-p" step="any" min="0" inputmode="decimal" value="${e?esc(e.px):''}"></div>
     <div class="full row"><button class="pri" type="submit">${e?'Save':'Add'}</button>${e?'<button type="button" id="pf-cancel">Cancel</button>':''}</div></form>
-    <p class="note" id="pf-msg">Copy the shares and average price from the position in Trading 212. Fractions of shares are fine; prices are in US dollars.</p></div>`;
+    <p class="note" id="pf-msg">Copy the shares and average price from the position in Trading 212. Fractions of shares are fine. US prices are in dollars; for a London share (ticker ending .L, e.g. VOD.L) enter the price in pence, as Trading 212 shows it.</p></div>`;
   if(!S.port.length){el.innerHTML=`<div class="stack-g"><div class="card"><h2>Mirror your real portfolio</h2><p class="muted" style="margin:8px 0 0">Add the stocks you own. You’ll see what they’re worth now, your profit or loss, and whether each looks like a buy, hold or sell.</p></div>${form}</div>`;return}
   const rows=ps.rows.slice().sort((a,b)=>(b.v||0)-(a.v||0));
   const segs=rows.filter(r=>r.w>0).map((r,i)=>`<i style="width:${r.w}%;background:${COLS[i%COLS.length]}" title="${esc(r.s)}"></i>`).join('');
@@ -735,7 +768,7 @@ function renderPort(){
   <div class="card"><div class="head"><h3>Holdings ${ib('action')}</h3><span class="pill">${rows.length} stock${rows.length===1?'':'s'}</span></div>
   ${rows.map(r=>{const d=S.data[r.s],ad=advise(r);return `<div class="hold" data-open="${esc(r.s)}" tabindex="0">
     <div class="top"><div class="co">${logo(r.s,34)}<div style="min-width:0"><span class="tk">${esc(r.s)}</span> <span class="nm">${esc(d?d.name:'Loading…')}</span></div></div><b class="px">${r.v!=null?pm(r.v):'—'}</b></div>
-    <div class="top muted" style="margin-top:2px"><span>${esc(+r.sh.toFixed(6))} shares · paid $${f(r.px,2)} · now ${r.c?'$'+f(r.c,2):'—'}</span><span class="${r.pl>=0?'up':'dn'}">${r.pl!=null?psg(r.pl)+' ('+pct(r.plp)+')':''}</span></div>
+    <div class="top muted" style="margin-top:2px"><span>${esc(+r.sh.toFixed(6))} shares · paid ${money(r.s,r.px)} · now ${money(r.s,r.c)}</span><span class="${r.pl>=0?'up':'dn'}">${r.pl!=null?psg(r.pl)+' ('+pct(r.plp)+')':''}</span></div>
     <div class="act"><span class="chipA ${ad.c}">${esc(ad.a)}</span><span class="muted">${esc(ad.w)}</span></div>${ad.lv?`<div class="lv">${esc(ad.lv)}</div>`:''}
     <div class="row" style="margin-top:8px;gap:6px"><button class="x" style="width:auto;padding:0 12px;border-radius:8px" data-edit="${r.i}">Edit</button><button class="x" style="width:auto;padding:0 12px;border-radius:8px" data-del="${r.i}">Remove</button></div></div>`}).join('')}
   <p class="note">Fair values come from each stock’s DCF settings; open a stock to adjust them. Actions are rules of thumb, not advice.${S.cur==='GBP'&&S.fx?` Values in pounds at today’s rate ($1 = £${f(S.fx,4)}); share prices stay in dollars.`:''}</p></div>
@@ -778,7 +811,7 @@ const IDX=new Set(['SPY','VOO','IVV','SPLG','VUSA','VUAG','CSPX','IUSA','SXR8','
 S.sug=store.get('ss.sug','mid');
 function sugPlans(ps){
   const V=ps.val;if(!V)return null;
-  const H=ps.rows.filter(r=>r.v>0).map(r=>{const sc=IDX.has(r.s)?null:score(r.s),d=S.data[r.s];return{s:r.s,v:r.v,c:r.c,idx:IDX.has(r.s),sc:sc&&sc.s!=null?sc.s:null,b:IDX.has(r.s)?1:(d&&d.m&&num(d.m.beta)!=null?Math.min(Math.max(d.m.beta,0.2),3):1)}});
+  const H=ps.rows.filter(r=>r.v>0&&!isUK(r.s)).map(r=>{const sc=IDX.has(r.s)?null:score(r.s),d=S.data[r.s];return{s:r.s,v:r.v,c:r.c,idx:IDX.has(r.s),sc:sc&&sc.s!=null?sc.s:null,b:IDX.has(r.s)?1:(d&&d.m&&num(d.m.beta)!=null?Math.min(Math.max(d.m.beta,0.2),3):1)}});
   const idxH=H.find(h=>h.idx),fund=idxH?idxH.s:'SPY',r=ranked(),buys=r.buys.map(x=>x.s).filter(s=>!IDX.has(s));
   const bOf=s=>{const d=S.data[s];return d&&d.m&&num(d.m.beta)!=null?Math.min(Math.max(d.m.beta,0.2),3):1},scOf=s=>{const x=score(s);return x&&x.s!=null?x.s:null};
   const stats=w=>{const st=Object.entries(w).filter(([s,v])=>v>0.5);const ind=st.filter(([s])=>!IDX.has(s)),iv=ind.reduce((t,[,v])=>t+v,0);
@@ -878,7 +911,7 @@ S.paper=store.get('ss.paper',null);
 const pxOf=s=>{const d=S.data[s];return d&&d.q&&d.q.c||null};
 // price fetched live after time t (else null)
 const pxSince=(s,t)=>{const d=S.data[s];return d&&d.q&&d.q.c&&d.qT>t?d.q.c:null};
-async function liveQuote(sym,bg){const q=await api('quote',{symbol:sym},bg);if(num(q.c)&&S.data[sym]){S.data[sym].q={...S.data[sym].q,c:num(q.c),dp:num(q.dp),pc:num(q.pc),live:1};S.data[sym].qT=Date.now()}return q}
+async function liveQuote(sym,bg){if(isUK(sym))return {};const q=await api('quote',{symbol:sym},bg);if(num(q.c)&&S.data[sym]){S.data[sym].q={...S.data[sym].q,c:num(q.c),dp:num(q.dp),pc:num(q.pc),live:1};S.data[sym].qT=Date.now()}return q}
 const savePaper=()=>{if(!S.srvPaper)store.set('ss.paper',S.paper)};
 function paperVal(P){let v=P.cash;for(const s in P.pos){const px=pxOf(s)||P.pos[s].last;v+=P.pos[s].sh*px}return v}
 function paperBuy(P){const r=ranked(),slots=5-Object.keys(P.pos).length;if(slots<=0||P.cash<1)return;
@@ -1006,7 +1039,7 @@ document.addEventListener('click',e=>{const r=e.target.closest('[data-px]'),m=e.
   if(m){S.pr.mode=m.dataset.pm;store.set('ss.prm',S.pr.mode);for(const b of document.querySelectorAll('#pxm button'))b.setAttribute('aria-pressed',b===m);drawPx()}});
 // live trades over Finnhub's websocket while a stock page is open
 let ws=null,wsSym=null,wsRetry=0;
-function wsOpen(sym){if(!live()||!('WebSocket' in window))return;if(ws&&wsSym===sym)return;wsClose();
+function wsOpen(sym){if(isUK(sym)){wsClose();return}if(!live()||!('WebSocket' in window))return;if(ws&&wsSym===sym)return;wsClose();
   try{ws=new WebSocket('wss://ws.finnhub.io?token='+encodeURIComponent(S.key));wsSym=sym;const me=ws;
     ws.onopen=()=>{me.send(JSON.stringify({type:'subscribe',symbol:sym}))};
     ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.type!=='trade'||!Array.isArray(m.data)||!m.data.length)return;const t=m.data[m.data.length-1];if(t.s!==S.sel)return;
@@ -1022,7 +1055,7 @@ async function openStock(sym){
   if(!d||!d.loaded||d.lite||!live()){if(d&&d.q&&d.q.c)renderDetail();else $('#detail').innerHTML='<p class="muted">Loading…</p>';
     try{await loadFull(sym);if(NAMES[sym])saveScan(sym)}catch(e){S.err=e.message;stamp();if(S.sel===sym&&!(S.data[sym]&&S.data[sym].q&&S.data[sym].q.c)){$('#detail').innerHTML='<p class="muted">'+esc(e.message)+'</p>';return}}}
   if(S.sel!==sym||S.view!=='stock')return;renderDetail();extrasFor(sym)}
-async function extrasFor(sym){const d=S.data[sym];if(!live()||!d||!d.loaded||d.lite)return;
+async function extrasFor(sym){if(isUK(sym))return;const d=S.data[sym];if(!live()||!d||!d.loaded||d.lite)return;
   if(!d.ern||Date.now()-d.ern.t>6e5){try{await loadNews(sym)}catch(e){}}
   try{await loadPeers(sym)}catch(e){}
   if(S.view==='stock'&&S.sel===sym){renderExtras();updateLive()}}
@@ -1049,7 +1082,7 @@ let rqBusy=false;
 async function refreshQuotes(){if(!live()||rqBusy)return;rqBusy=true;
   // what's on screen first; skip prices fetched in the last minute, so a busy moment never leaves the same stocks out every time
   const v=S.view,syms=v==='track'?[...Object.keys(S.paper?S.paper.pos:{}),...Object.keys(S.pro?S.pro.pos:{})]:v==='watch'?S.list:v==='port'?S.port.map(h=>h.s):v==='stock'?[]:v==='sector'?secList().map(x=>x.s):v==='home'?(()=>{const r=ranked();return [...r.buys.slice(0,6).map(x=>x.s),...r.sells.slice(0,6).map(x=>x.s),...active()]})():active();
-  const now=Date.now(),due=[...new Set(syms)].filter(s=>S.data[s]&&!(S.data[s].qT>now-60000)).slice(0,v==='sector'?25:20);
+  const now=Date.now(),due=[...new Set(syms)].filter(s=>!isUK(s)&&S.data[s]&&!(S.data[s].qT>now-60000)).slice(0,v==='sector'?25:20);
   try{if(v==='track'&&(S.paper||S.pro)&&!(S.spyT>now-60000))await getSpy();
     for(const sym of due){try{await liveQuote(sym)}catch(e){S.err=e.message;if(/rejected the key|reach Finnhub|Rate limit/.test(e.message))break}}
     if(S.paper)paperMark()}finally{rqBusy=false}
@@ -1067,7 +1100,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=39;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
+const APPV=40;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
   if(m&&+m[1]>APPV){let last=0;try{last=+sessionStorage.getItem('ss.reload')||0}catch(e){}if(Date.now()-last<6e4)return;try{sessionStorage.setItem('ss.reload',Date.now())}catch(e){}
     if('caches' in window){try{const c=await caches.open('signal-v1'),base=location.origin+location.pathname.replace(/index\.html$/,'');await c.put(new Request(base+'index.html'),new Response(t,{headers:{'content-type':'text/html'}}));const sc=await fetch('score.js?v='+Date.now(),{cache:'no-store'});if(sc.ok)await c.put(new Request(base+'score.js'),sc)}catch(e){}}
     location.reload()}}catch(e){}}
@@ -1086,7 +1119,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-open]'))openSym(e.target.dataset.open)});
 document.addEventListener('submit',async e=>{if(e.target.id!=='pform')return;e.preventDefault();
-  const s=$('#pf-s').value.trim().toUpperCase().replace(/[^A-Z0-9.]/g,''),sh=parseFloat($('#pf-n').value),px=parseFloat($('#pf-p').value),msg=$('#pf-msg');
+  let s=$('#pf-s').value.trim().toUpperCase().replace(/[^A-Z0-9.]/g,'');if(!/\.L$/.test(s)&&!(S.mk&&S.mk.stocks[s])&&S.uk&&S.uk.stocks[s+'.L'])s+='.L';const sh=parseFloat($('#pf-n').value),px=parseFloat($('#pf-p').value),msg=$('#pf-msg');
   if(!s||!(sh>0)||!(px>0)){msg.textContent='Enter a ticker, a number of shares above 0 and the average price you paid.';msg.className='note dn';return}
   if(S.edit!=null)S.port[S.edit]={s,sh,px,a:S.port[S.edit].a||Date.now()};else{const ex=S.port.find(h=>h.s===s);if(ex){const tot=ex.sh+sh;ex.px=(ex.px*ex.sh+px*sh)/tot;ex.sh=tot}else S.port.push({s,sh,px,a:Date.now()})}
   store.set('ss.port',S.port);S.edit=null;S.prefill='';document.activeElement.blur();renderPort();loadPfiles();
@@ -1095,7 +1128,7 @@ let tmr;document.addEventListener('input',e=>{
   if(e.target.closest('#detail')){const k=e.target.dataset.k;if(!k)return;const dc={...dcfOf(S.sel),auto:false},v=parseFloat(e.target.value);dc[k]=isFinite(v)?v:null;S.dcf[S.sel]=dc;const o=document.getElementById('o-'+k);if(o)o.textContent=e.target.value+'%';store.set('ss.dcf2',S.dcf);updateLive();return}
   if(!e.target.classList.contains('sq'))return;const inp=e.target,ul=inp.nextElementSibling,q=inp.value.trim();clearTimeout(tmr);if(!q){ul.innerHTML='';return}
   const ql=q.toLowerCase(),row=x=>`<li data-open="${esc(x.s)}" tabindex="0"><span class="co">${logo(x.s,28)}<b>${esc(x.s)}</b></span><span class="muted" style="text-align:right">${esc(x.n)}</span></li>`;
-    const all=S.mk?Object.entries(S.mk.stocks).map(([s,d])=>[s,d.name||s]):UNI,items=[];
+    const all=[...(S.mk?Object.entries(S.mk.stocks).map(([s,d])=>[s,d.name||s]):UNI),...(S.uk?Object.entries(S.uk.stocks).map(([s,d])=>[s,d.n+' (London)']):[])],items=[];
     for(const [s,n] of [...all,...Object.entries(DEMO).map(([s,d])=>[s,d.name])]){const sl=s.toLowerCase(),nl=(n||'').toLowerCase();const r=sl===ql?0:sl.startsWith(ql)?1:nl.startsWith(ql)?2:nl.includes(ql)?3:-1;if(r>=0&&!items.find(x=>x.s===s))items.push({s,n,r})}
     items.sort((a,b)=>a.r-b.r||a.s.length-b.s.length);
     const show=()=>{if(inp.value.trim()!==q)return;ul.innerHTML=items.slice(0,8).map(row).join('')||(live()?'<li class="muted">Searching…</li>':/^[A-Za-z]{1,5}$/.test(q)?row({s:q.toUpperCase(),n:'Add your key to load live data'}):'<li class="muted">No matches</li>')};
@@ -1157,7 +1190,7 @@ $('#t212File').addEventListener('change',async e=>{const out=$('#t212Out'),f0=e.
   if(iA<0||iK<0||iS<0||iP<0){out.innerHTML='<p class="muted dn">This doesn’t look like a Trading 212 export. It needs Action, Ticker, No. of shares and Price / share columns.</p>';return}
   const tx=rows.slice(1).map(r=>({a:r[iA]||'',t:r[iT]||'',k:(r[iK]||'').trim().toUpperCase(),n:r[iN]||'',sh:parseFloat(r[iS]),p:parseFloat(r[iP]),c:iC>=0?(r[iC]||'').trim().toUpperCase():'USD'})).filter(x=>x.k&&x.sh>0&&x.p>0&&/buy|sell/i.test(x.a)).sort((a,b)=>a.t<b.t?-1:1);
   const H2={},skipped=new Set();
-  for(const x of tx){if(x.c&&x.c!=='USD'){skipped.add(x.k);continue}const h=H2[x.k]||(H2[x.k]={s:x.k,n:x.n,sh:0,cost:0,a:Date.parse(x.t.replace(' ','T'))||Date.now()});
+  for(const x of tx){if(x.c==='GBX'||x.c==='GBP'){const u=x.k.replace(/\.$/,'')+'.L';if(S.uk&&S.uk.stocks[u]){x.k=u;if(x.c==='GBP')x.p*=100;x.c='GBX'}}if(x.c&&x.c!=='USD'&&x.c!=='GBX'){skipped.add(x.k);continue}const h=H2[x.k]||(H2[x.k]={s:x.k,n:x.n,sh:0,cost:0,a:Date.parse(x.t.replace(' ','T'))||Date.now()});
     if(/buy/i.test(x.a)){h.sh+=x.sh;h.cost+=x.sh*x.p}else{const avg=h.sh?h.cost/h.sh:0,sold=Math.min(x.sh,h.sh);h.sh-=sold;h.cost-=avg*sold}}
   T212=Object.values(H2).filter(h=>h.sh>1e-6).map(h=>({s:h.s,sh:+h.sh.toFixed(6),px:+(h.cost/h.sh).toFixed(4),a:h.a,n:h.n}));
   if(!T212.length){out.innerHTML='<p class="muted">No open US share positions found in this file.'+(skipped.size?' Skipped non-US: '+esc([...skipped].join(', ')):'')+'</p>';return}

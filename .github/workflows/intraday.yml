@@ -44,7 +44,10 @@ jobs:
             git pull -q --rebase --autostash || true
             node scripts/intraday.js || echo "Check failed, trying again next time"
             export FORCE=
-            git add data/pro.json data/paper.json data/sectors.json 2>/dev/null || true
+            # London shares: every check while London is open (weekdays 7:50am to 5:10pm UK time)
+            ldow=$(TZ=Europe/London date +%u); lhm=$(TZ=Europe/London date +%H%M)
+            if [ "$ldow" -le 5 ] && [ "$lhm" -ge 0750 ] && [ "$lhm" -le 1710 ]; then node scripts/uk.js || echo "UK prices failed"; fi
+            git add data/pro.json data/paper.json data/sectors.json data/uk.json data/uk_universe.json data/ukp 2>/dev/null || true
             if ! git diff --cached --quiet; then
               git commit -qm "Signal Pro $(date -u +'%F %H:%M')"
               for i in 1 2 3; do git pull -q --rebase --autostash && git push -q && break; sleep 10; done
