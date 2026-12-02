@@ -1,0 +1,27 @@
+name: UK prices (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  uk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node scripts/uk.js
+      - name: Save
+        run: |
+          git config user.name "stock-signal-bot"
+          git config user.email "stock-signal-bot@users.noreply.github.com"
+          git add data/uk.json data/uk_universe.json 2>/dev/null || true
+          git diff --cached --quiet && exit 0
+          git commit -m "UK prices $(date -u +'%F %H:%M')"
+          for i in 1 2 3; do git pull --rebase --autostash && git push && exit 0; sleep 5; done
+          exit 1
