@@ -1,5 +1,5 @@
 // UK shares (FTSE 100 + FTSE 250): prices only, no scores.
-// Members come from Wikipedia (refreshed weekly); prices from Stooq's free quote service (delayed ~15 minutes).
+// Members come from Wikipedia (refreshed weekly); prices from Yahoo Finance's chart feed (unofficial; may be delayed ~15 minutes).
 // Writes data/uk.json: {t, stocks:{"VOD.L":{n,c,pc,dp,d}}}, prices in pence (GBX), as UK brokers show them.
 'use strict';
 const fs=require('fs'),path=require('path');
@@ -36,30 +36,36 @@ async function members(){
   if(list.length>250){write('uk_universe.json',{t:NOW,list});return list}
   return U&&U.list||list}
 
-// Stooq symbol: ticker with dots removed, lower case, ".uk" (BT.A -> bta.uk)
-const stooqSym=t=>t.replace(/\./g,'').toLowerCase()+'.uk';
-async function quotes(list){
-  const out={};
-  for(let i=0;i<list.length;i+=40){
-    const part=list.slice(i,i+40),u='https://stooq.com/q/l/?s='+part.map(([t])=>stooqSym(t)).join('+')+'&f=sd2t2ohlcp&h&e=csv';
-    try{const txt=await(await fetch(u,UA)).text(),lines=txt.trim().split(/\r?\n/),head=lines[0].toLowerCase().split(',');
-      const col=k=>head.indexOf(k);
-      for(const line of lines.slice(1)){const c=line.split(',');const sym=(c[col('symbol')]||'').toLowerCase();const m=part.find(([t])=>stooqSym(t)===sym);if(!m)continue;
-        const close=num(c[col('close')]),prev=num(c[col('prev')]!==undefined?c[col('prev')]:null);
-        if(!(close>0))continue;
-        out[m[0]+'.L']={n:m[1],ix:m[2],c:close,pc:prev,dp:prev>0?+((close/prev-1)*100).toFixed(2):null,d:c[col('date')]+' '+c[col('time')]}}
-      if(i===0)console.log('Sample: '+lines.slice(0,3).join(' | '))}
-    catch(e){console.log('Quotes failed for a batch: '+e.message)}
-    await new Promise(r=>setTimeout(r,700))}
+// Yahoo Finance's chart feed (unofficial, free): price in pence and the previous close; once a day also a year of daily closes for charts
+const ySym=t=>t.replace(/\.$/,'').replace(/\./g,'-')+'.L';   // BT.A -> BT-A.L
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function yahoo(t,range){
+  for(let i=0;i<3;i++){try{const r=await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${ySym(t)}?range=${range}&interval=1d`,UA);
+    if(r.status===429){await sleep(4000*(i+1));continue}if(!r.ok)return null;const j=await r.json();return j&&j.chart&&j.chart.result&&j.chart.result[0]}catch(e){await sleep(1500)}}
+  return null}
+async function quotes(list,hist){
+  const out={};let n=0;
+  for(const [t,name,ix] of list){
+    const res=await yahoo(t,hist?'1y':'1d');n++;
+    if(res&&res.meta){const m=res.meta,c=num(m.regularMarketPrice),pc=num(hist?m.previousClose:m.chartPreviousClose)??num(m.previousClose);
+      if(c>0){const toGBX=/^GBP$/.test(m.currency)?100:1;   // a few UK listings are quoted in pounds, not pence
+        out[t+'.L']={n:name,ix,c:+(c*toGBX).toFixed(2),pc:pc>0?+(pc*toGBX).toFixed(2):null,dp:pc>0?+((c/pc-1)*100).toFixed(2):null,tm:m.regularMarketTime||null};
+        if(hist&&res.timestamp&&res.indicators&&res.indicators.quote&&res.indicators.quote[0]){const cl=res.indicators.quote[0].close;
+          const d=[],v=[];res.timestamp.forEach((x,k)=>{if(num(cl[k])>0){d.push(x);v.push(+(cl[k]*toGBX).toFixed(2))}});
+          if(v.length>20){out[t+'.L'].pc=out[t+'.L'].pc;fs.mkdirSync(path.join(DATA,'ukp'),{recursive:true});fs.writeFileSync(path.join(DATA,'ukp',(t+'.L').replace(/[^A-Za-z0-9.\-]/g,'_')+'.json'),JSON.stringify({t:NOW,d,c:v}))}}}}
+    if(n%50===0)console.log(`UK ${n}/${list.length}`);
+    await sleep(250)}
   return out}
 
 (async()=>{
   const list=await members();
   if(!list.length){console.log('No UK members.');return}
-  const q=await quotes(list),n=Object.keys(q).length;
+  // a year of daily closes once a day (after London closes), otherwise just today's price
+  const old0=read('uk.json',{}),hist=!!process.env.UK_HISTORY||!old0.histT||NOW-old0.histT>20*36e5;
+  const q=await quotes(list,hist),n=Object.keys(q).length;
   console.log(`UK prices: ${n} of ${list.length}`);
   if(n<list.length*0.5){console.log('Too few prices, keeping the previous file.');return}
   const old=read('uk.json',{stocks:{}});
   for(const [t,nm,ix] of list){const k=t+'.L';if(!q[k]&&old.stocks[k])q[k]=old.stocks[k]}
-  write('uk.json',{t:NOW,stocks:q});
+  write('uk.json',{t:NOW,histT:hist?NOW:old0.histT,stocks:q});
 })().catch(e=>{console.error(e);process.exit(1)});
