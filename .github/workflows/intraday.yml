@@ -46,7 +46,8 @@ jobs:
             export FORCE=
             # London shares: every check while London is open (weekdays 7:50am to 5:10pm UK time)
             ldow=$(TZ=Europe/London date +%u); lhm=$(TZ=Europe/London date +%H%M)
-            if [ "$ldow" -le 5 ] && [ "$lhm" -ge 0750 ] && [ "$lhm" -le 1710 ]; then node scripts/uk.js || echo "UK prices failed"; fi
+            # London shares while London is open; index funds (London and US) until the US close
+            if [ "$ldow" -le 5 ] && [ "$lhm" -ge 0750 ] && [ "$lhm" -le 2110 ]; then node scripts/uk.js || echo "UK prices failed"; fi
             git add data/pro.json data/paper.json data/sectors.json data/uk.json data/uk_universe.json data/ukp 2>/dev/null || true
             if ! git diff --cached --quiet; then
               git commit -qm "Signal Pro $(date -u +'%F %H:%M')"

@@ -263,7 +263,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London prices (FTSE 100 and 250) in pence from Yahoo Finance, delayed about 15 minutes. Version 40.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 41.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="score.js"></script>
@@ -571,12 +571,15 @@ S.cur=store.get('ss.cur','USD');S.fx=null;{const c=store.get('ss.fx',null);if(c&
 const pc=()=>S.cur==='GBP'&&S.fx?{s:'£',r:S.fx}:{s:'$',r:1};
 const pm=(v,d=2)=>v==null||!isFinite(v)?'—':pc().s+f(v*pc().r,d);
 // London shares (ticker ending .L) are priced in pence; everything else in dollars
-const isUK=s=>/\.L$/.test(s||'');
-const money=(s,v,d=2)=>v==null||!isFinite(v)?'—':isUK(s)?f(v,d)+'p':'$'+f(v,d);
-const toUSD=(s,v)=>v==null?null:isUK(s)?(S.fx?v/100/S.fx:null):v;
+// price-only instruments: London shares (.L) and index funds; a fund's own currency is pence or dollars
+const isUK=s=>/\.L$/.test(s||'')||!!(S.uk&&S.uk.stocks[s]&&S.uk.stocks[s].ix==='ETF'&&!(S.mk&&S.mk.stocks[s]));
+const isETF=s=>!!(S.uk&&S.uk.stocks[s]&&S.uk.stocks[s].ix==='ETF');
+const inPence=s=>isUK(s)&&!(S.data[s]&&S.data[s].cu==='USD');
+const money=(s,v,d=2)=>v==null||!isFinite(v)?'—':inPence(s)?f(v,d)+'p':'$'+f(v,d);
+const toUSD=(s,v)=>v==null?null:inPence(s)?(S.fx?v/100/S.fx:null):v;
 const psg=v=>v==null||!isFinite(v)?'—':(v>=0?'+':'−')+pc().s+f(Math.abs(v)*pc().r,2);
 function hydrateUK(){const u=S.uk;if(!u)return;const fresh=Date.now()-u.t<45*6e4;
-  for(const [s,x] of Object.entries(u.stocks)){const o=S.data[s];S.data[s]={...(o||{}),name:x.n,ix:x.ix,uk:1,loaded:true,m:{},q:{c:x.c,dp:x.dp,pc:x.pc,t:x.tm,live:fresh?1:0}}}}
+  for(const [s,x] of Object.entries(u.stocks)){const o=S.data[s];S.data[s]={...(o||{}),name:x.n,ix:x.ix,cu:x.cu||'GBX',uk:1,loaded:true,m:{},q:{c:x.c,dp:x.dp,pc:x.pc,t:x.tm,live:fresh?1:0}}}}
 async function loadFx(){if(S.mk&&S.mk.fx&&S.mk.fx.GBP){S.fx=S.mk.fx.GBP;store.set('ss.fx',{r:S.fx,t:Date.now()})}
   const c=store.get('ss.fx',null);if(c&&Date.now()-c.t<12*36e5&&c.r){S.fx=c.r;return}
   try{const j=await(await fetch('https://api.frankfurter.app/latest?from=USD&to=GBP')).json();if(j&&j.rates&&num(j.rates.GBP)){S.fx=j.rates.GBP;store.set('ss.fx',{r:S.fx,t:Date.now()})}}catch(e){}}
@@ -618,11 +621,11 @@ function sectorsHTML(){const X=S.sec;if(!X||!X.list||!X.list.length)return '';
 // ---------- London shares: price only ----------
 S.ukr=store.get('ss.ukr','3M');
 function renderUK(sym,d,el){const q=d.q||{},R={'1M':31,'3M':92,'6M':183,'1Y':366};if(!R[S.ukr])S.ukr='3M';
-  el.innerHTML=`<div class="hero"><div><div class="co" style="margin-bottom:6px">${logo(sym,48)}<div><div class="muted">${esc(sym.replace(/\.L$/,''))} · London Stock Exchange${d.ix?' · '+esc(d.ix):''}</div><h2>${esc(d.name)}</h2></div></div>
+  el.innerHTML=`<div class="hero"><div><div class="co" style="margin-bottom:6px">${logo(sym,48)}<div><div class="muted">${esc(sym.replace(/\.L$/,''))} · ${/\.L$/.test(sym)?'London Stock Exchange':'US-listed'}${d.ix==='ETF'?' · Index fund (ETF)':d.ix?' · '+esc(d.ix):''}</div><h2>${esc(d.name)}</h2></div></div>
     <div class="big" style="margin-top:8px">${money(sym,q.c)}</div><div>${chg(q)}${q.c&&S.fx?` <span class="muted" style="font-size:13px">${chg(q)?'· ':''}about ${pm(toUSD(sym,q.c))} a share</span>`:''}</div></div></div>
   <section><div class="tabs" id="ukr" style="margin:12px 0 0">${Object.keys(R).map(k=>`<button data-ukr="${k}" aria-pressed="${S.ukr===k}">${k}</button>`).join('')}</div>
   <div id="ukinfo" style="margin-top:8px"></div><div class="fig" style="min-height:240px"><svg id="ukchart" role="img" aria-label="Share price chart"></svg></div></section>
-  <p class="note">London share: price only, no score. Prices are in pence, delayed about 15 minutes, and update every 30 minutes while London is open (8am to 4:30pm). Source: Yahoo Finance. The chart shows daily closing prices.</p>`;
+  <p class="note">${d.ix==='ETF'?'Index fund':'London share'}: price only, no score. Prices are in ${inPence(sym)?'pence':'US dollars'}, delayed about 15 minutes, and update every 30 minutes while ${/\.L$/.test(sym)?'London is open (8am to 4:30pm)':'the US market is open (2:30pm to 9pm UK time)'}. Source: Yahoo Finance. The chart shows daily closing prices.</p>`;
   drawUK(sym,R[S.ukr])}
 let ukRO;
 async function drawUK(sym,days){const svg=$('#ukchart');if(ukRO)ukRO.disconnect();if(!svg)return;
@@ -631,10 +634,10 @@ async function drawUK(sym,days){const svg=$('#ukchart');if(ukRO)ukRO.disconnect(
   if(!h||!h.c||h.c.length<2){svg.innerHTML='';$('#ukinfo').innerHTML='<p class="muted">The price history appears after London’s next close.</p>';return}
   const cut=Date.now()/1000-days*864e2,pts=h.d.map((t,i)=>({t,c:h.c[i]})).filter(p=>p.t>=cut);const q=S.data[sym].q;if(q&&q.c&&q.live)pts.push({t:Date.now()/1000,c:q.c});
   if(pts.length<2)return;const a=pts[0].c,b=pts[pts.length-1].c,ch=b-a,up=ch>=0,col=up?'var(--buy)':'var(--sell)';
-  $('#ukinfo').innerHTML=`<b class="${up?'up':'dn'}">${ch>=0?'+':'−'}${f(Math.abs(ch),2)}p (${pct((b/a-1)*100)})</b> <span class="muted">over ${esc(S.ukr)}</span>`;
+  $('#ukinfo').innerHTML=`<b class="${up?'up':'dn'}">${ch>=0?'+':'−'}${money(sym,Math.abs(ch))} (${pct((b/a-1)*100)})</b> <span class="muted">over ${esc(S.ukr)}</span>`;
   const draw=()=>{const W=svg.clientWidth,H=svg.clientHeight||240,L=8,R2=56,T=10,B=22,vs=pts.map(p=>p.c),lo=Math.min(...vs),hi=Math.max(...vs),t0=pts[0].t,t1=pts[pts.length-1].t;
     const X=t=>L+(W-L-R2)*(t-t0)/(t1-t0||1),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo||1)),path=pts.map((p,i)=>(i?'L':'M')+X(p.t).toFixed(1)+','+Y(p.c).toFixed(1)).join('');
-    svg.innerHTML=[hi,(hi+lo)/2,lo].map(v=>`<line x1="${L}" x2="${W-R2}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W-R2+6}" y="${Y(v)+4}" font-size="12" fill="var(--mut)">${esc(f(v,v>=1000?0:1))}p</text>`).join('')
+    svg.innerHTML=[hi,(hi+lo)/2,lo].map(v=>`<line x1="${L}" x2="${W-R2}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W-R2+6}" y="${Y(v)+4}" font-size="12" fill="var(--mut)">${esc(inPence(sym)?f(v,v>=1000?0:1)+'p':'$'+f(v,v>=1000?0:1))}</text>`).join('')
       +`<path d="${path} L${X(t1).toFixed(1)},${H-B} L${X(t0).toFixed(1)},${H-B}Z" fill="${col}" opacity=".08"/><path d="${path}" fill="none" stroke="${col}" stroke-width="2.2"/>`
       +`<text x="${L}" y="${H-6}" font-size="12" fill="var(--mut)">${esc(new Date(t0*1000).toLocaleDateString('en-GB',{day:'numeric',month:'short'}))}</text><text x="${W-R2}" y="${H-6}" font-size="12" text-anchor="end" fill="var(--mut)">${esc(new Date(t1*1000).toLocaleDateString('en-GB',{day:'numeric',month:'short'}))}</text>`};
   ukRO=new ResizeObserver(draw);ukRO.observe(svg)}
@@ -737,7 +740,8 @@ function portStats(){let val=0,cost=0,day=0;
   let ss=0,sw=0;rows.forEach(r=>{const sc=r.c?score(r.s):null;if(sc&&sc.s!=null&&r.v){ss+=sc.s*r.v;sw+=r.v}});
   return{rows,val,cost,day,pl:val-cost,plp:cost?(val/cost-1)*100:null,score:sw?ss/sw:null}}
 function advise(r){
-  if(isUK(r.s))return r.w>30?{a:'Trim',c:'a-trim',w:`${f(r.w,0)}% of your money is in this one stock; selling some lowers your risk`,lv:''}:{a:'Price only',c:'a-n',w:'London share: no score',lv:''};
+  if(isUK(r.s)&&IDX.has(r.s))return{a:'Hold',c:'a-n',w:'S&P 500 index fund: spread across 500 companies',lv:''};
+  if(isUK(r.s))return r.w>30&&!isETF(r.s)?{a:'Trim',c:'a-trim',w:`${f(r.w,0)}% of your money is in this one stock; selling some lowers your risk`,lv:''}:{a:'Price only',c:'a-n',w:isETF(r.s)?'Index fund: no score':'London share: no score',lv:''};
   const d=S.data[r.s],sc=r.c?score(r.s):null,iv=r.c?intrinsic(dcfOf(r.s)):null;
   const lv=iv?`Fair value about $${f(iv.v,0)} · buy below $${f(iv.v*0.85,0)} · consider selling above $${f(iv.v*1.2,0)}`:'';
   if(!sc||sc.s==null)return{a:'Hold',c:'a-n',w:'Not enough data yet',lv};
@@ -807,11 +811,12 @@ function shareHTML(sym,d){
   <p class="note">Industry total revenue about $${f(R/1e3,0)} billion a year. Only companies listed in the US are included.</p></section>`}
 
 // ---------- portfolio suggestions ----------
-const IDX=new Set(['SPY','VOO','IVV','SPLG','VUSA','VUAG','CSPX','IUSA','SXR8','SPXP','SPXL','SPX5']);
+const IDX0=new Set(['SPY','VOO','IVV','SPLG','VUSA','VUAG','CSPX','IUSA','SXR8','SPXP','SPXL','SPX5']);
+const IDX={has:s=>IDX0.has(String(s||'').replace(/\.L$/,''))};
 S.sug=store.get('ss.sug','mid');
 function sugPlans(ps){
   const V=ps.val;if(!V)return null;
-  const H=ps.rows.filter(r=>r.v>0&&!isUK(r.s)).map(r=>{const sc=IDX.has(r.s)?null:score(r.s),d=S.data[r.s];return{s:r.s,v:r.v,c:r.c,idx:IDX.has(r.s),sc:sc&&sc.s!=null?sc.s:null,b:IDX.has(r.s)?1:(d&&d.m&&num(d.m.beta)!=null?Math.min(Math.max(d.m.beta,0.2),3):1)}});
+  const H=ps.rows.filter(r=>r.v>0&&(!isUK(r.s)||IDX.has(r.s))).map(r=>{const sc=IDX.has(r.s)?null:score(r.s),d=S.data[r.s];return{s:r.s,v:r.v,c:r.c,idx:IDX.has(r.s),sc:sc&&sc.s!=null?sc.s:null,b:IDX.has(r.s)?1:(d&&d.m&&num(d.m.beta)!=null?Math.min(Math.max(d.m.beta,0.2),3):1)}});
   const idxH=H.find(h=>h.idx),fund=idxH?idxH.s:'SPY',r=ranked(),buys=r.buys.map(x=>x.s).filter(s=>!IDX.has(s));
   const bOf=s=>{const d=S.data[s];return d&&d.m&&num(d.m.beta)!=null?Math.min(Math.max(d.m.beta,0.2),3):1},scOf=s=>{const x=score(s);return x&&x.s!=null?x.s:null};
   const stats=w=>{const st=Object.entries(w).filter(([s,v])=>v>0.5);const ind=st.filter(([s])=>!IDX.has(s)),iv=ind.reduce((t,[,v])=>t+v,0);
@@ -848,7 +853,7 @@ function sugHTML(ps){
   const P=sugPlans(ps);if(!P)return '';
   const L={high:['Higher risk','Moves money out of your index fund and weak stocks into the two highest-scoring stocks. Bigger possible gains, bigger possible losses.'],mid:['Balanced','Drop weak stocks, cap big positions and spread money across several Buy-rated stocks.'],low:['Lower risk','Move most of your money into an S&P 500 fund and keep only small positions in your best stocks.']};
   const k=P.plans[S.sug]?S.sug:'mid',pl=P.plans[k],a=pl.after,b=P.before;
-  const sh=(t)=>{const d=S.data[t.s],c=d&&d.q&&d.q.c;return c?` <span class="muted">(about ${f(t.amt/c,c>500?3:2)} shares)</span>`:''};
+  const sh=(t)=>{const d=S.data[t.s],c=d&&d.q&&toUSD(t.s,d.q.c);return c?` <span class="muted">(about ${f(t.amt/c,c>500?3:2)} shares)</span>`:''};
   const tr=pl.tr.length?pl.tr.sort((x,y)=>x.k===y.k?y.amt-x.amt:x.k==='Sell'?-1:1).map(t=>`<li${IDX.has(t.s)?'':` data-open="${esc(t.s)}" style="cursor:pointer"`}><span><b class="${t.k==='Buy'?'up':'dn'}">${t.k}</b> ${esc(t.s)} ${pm(t.amt,0)}${sh(t)}<br><span class="muted" style="font-size:13px">${esc(t.why)}</span></span></li>`).join(''):'<li class="muted">Your portfolio already fits this plan.</li>';
   const row=(l,x,y,fmt,good)=>{const ch=x!=null&&y!=null&&Math.abs(y-x)>0.05;return `<div><span>${l}</span><b>${x!=null?fmt(x):'—'}${ch?` → <span class="${(y>x)===good?'up':'dn'}">${fmt(y)}</span>`:''}</b></div>`};
   return `<div class="card"><div class="head"><h3>Ways to change your portfolio ${ib('sugg')}</h3></div>
@@ -1100,7 +1105,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=40;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
+const APPV=41;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
   if(m&&+m[1]>APPV){let last=0;try{last=+sessionStorage.getItem('ss.reload')||0}catch(e){}if(Date.now()-last<6e4)return;try{sessionStorage.setItem('ss.reload',Date.now())}catch(e){}
     if('caches' in window){try{const c=await caches.open('signal-v1'),base=location.origin+location.pathname.replace(/index\.html$/,'');await c.put(new Request(base+'index.html'),new Response(t,{headers:{'content-type':'text/html'}}));const sc=await fetch('score.js?v='+Date.now(),{cache:'no-store'});if(sc.ok)await c.put(new Request(base+'score.js'),sc)}catch(e){}}
     location.reload()}}catch(e){}}
@@ -1128,7 +1133,7 @@ let tmr;document.addEventListener('input',e=>{
   if(e.target.closest('#detail')){const k=e.target.dataset.k;if(!k)return;const dc={...dcfOf(S.sel),auto:false},v=parseFloat(e.target.value);dc[k]=isFinite(v)?v:null;S.dcf[S.sel]=dc;const o=document.getElementById('o-'+k);if(o)o.textContent=e.target.value+'%';store.set('ss.dcf2',S.dcf);updateLive();return}
   if(!e.target.classList.contains('sq'))return;const inp=e.target,ul=inp.nextElementSibling,q=inp.value.trim();clearTimeout(tmr);if(!q){ul.innerHTML='';return}
   const ql=q.toLowerCase(),row=x=>`<li data-open="${esc(x.s)}" tabindex="0"><span class="co">${logo(x.s,28)}<b>${esc(x.s)}</b></span><span class="muted" style="text-align:right">${esc(x.n)}</span></li>`;
-    const all=[...(S.mk?Object.entries(S.mk.stocks).map(([s,d])=>[s,d.name||s]):UNI),...(S.uk?Object.entries(S.uk.stocks).map(([s,d])=>[s,d.n+' (London)']):[])],items=[];
+    const all=[...(S.mk?Object.entries(S.mk.stocks).map(([s,d])=>[s,d.name||s]):UNI),...(S.uk?Object.entries(S.uk.stocks).map(([s,d])=>[s,d.n+(d.ix==='ETF'?' (index fund)':' (London)')]):[])],items=[];
     for(const [s,n] of [...all,...Object.entries(DEMO).map(([s,d])=>[s,d.name])]){const sl=s.toLowerCase(),nl=(n||'').toLowerCase();const r=sl===ql?0:sl.startsWith(ql)?1:nl.startsWith(ql)?2:nl.includes(ql)?3:-1;if(r>=0&&!items.find(x=>x.s===s))items.push({s,n,r})}
     items.sort((a,b)=>a.r-b.r||a.s.length-b.s.length);
     const show=()=>{if(inp.value.trim()!==q)return;ul.innerHTML=items.slice(0,8).map(row).join('')||(live()?'<li class="muted">Searching…</li>':/^[A-Za-z]{1,5}$/.test(q)?row({s:q.toUpperCase(),n:'Add your key to load live data'}):'<li class="muted">No matches</li>')};
@@ -1190,7 +1195,7 @@ $('#t212File').addEventListener('change',async e=>{const out=$('#t212Out'),f0=e.
   if(iA<0||iK<0||iS<0||iP<0){out.innerHTML='<p class="muted dn">This doesn’t look like a Trading 212 export. It needs Action, Ticker, No. of shares and Price / share columns.</p>';return}
   const tx=rows.slice(1).map(r=>({a:r[iA]||'',t:r[iT]||'',k:(r[iK]||'').trim().toUpperCase(),n:r[iN]||'',sh:parseFloat(r[iS]),p:parseFloat(r[iP]),c:iC>=0?(r[iC]||'').trim().toUpperCase():'USD'})).filter(x=>x.k&&x.sh>0&&x.p>0&&/buy|sell/i.test(x.a)).sort((a,b)=>a.t<b.t?-1:1);
   const H2={},skipped=new Set();
-  for(const x of tx){if(x.c==='GBX'||x.c==='GBP'){const u=x.k.replace(/\.$/,'')+'.L';if(S.uk&&S.uk.stocks[u]){x.k=u;if(x.c==='GBP')x.p*=100;x.c='GBX'}}if(x.c&&x.c!=='USD'&&x.c!=='GBX'){skipped.add(x.k);continue}const h=H2[x.k]||(H2[x.k]={s:x.k,n:x.n,sh:0,cost:0,a:Date.parse(x.t.replace(' ','T'))||Date.now()});
+  for(const x of tx){if(x.c==='USD'&&!(S.mk&&S.mk.stocks[x.k])&&S.uk&&S.uk.stocks[x.k+'.L']&&S.uk.stocks[x.k+'.L'].cu==='USD')x.k+='.L';if(x.c==='GBX'||x.c==='GBP'){const u=x.k.replace(/\.$/,'')+'.L';if(S.uk&&S.uk.stocks[u]){x.k=u;if(x.c==='GBP')x.p*=100;x.c='GBX'}}if(x.c&&x.c!=='USD'&&x.c!=='GBX'){skipped.add(x.k);continue}const h=H2[x.k]||(H2[x.k]={s:x.k,n:x.n,sh:0,cost:0,a:Date.parse(x.t.replace(' ','T'))||Date.now()});
     if(/buy/i.test(x.a)){h.sh+=x.sh;h.cost+=x.sh*x.p}else{const avg=h.sh?h.cost/h.sh:0,sold=Math.min(x.sh,h.sh);h.sh-=sold;h.cost-=avg*sold}}
   T212=Object.values(H2).filter(h=>h.sh>1e-6).map(h=>({s:h.s,sh:+h.sh.toFixed(6),px:+(h.cost/h.sh).toFixed(4),a:h.a,n:h.n}));
   if(!T212.length){out.innerHTML='<p class="muted">No open US share positions found in this file.'+(skipped.size?' Skipped non-US: '+esc([...skipped].join(', ')):'')+'</p>';return}

@@ -38,32 +38,44 @@ async function members(){
 
 // Yahoo Finance's chart feed (unofficial, free): price in pence and the previous close; once a day also a year of daily closes for charts
 const ySym=t=>t.replace(/\.$/,'').replace(/\./g,'-')+'.L';   // BT.A -> BT-A.L
+// popular index funds (ETFs): [app symbol, name, Yahoo symbol]; London ones end in .L
+const FUNDS=[['VUSA.L','Vanguard S&P 500 (dist)','VUSA.L'],['VUAG.L','Vanguard S&P 500 (acc)','VUAG.L'],['CSPX.L','iShares Core S&P 500 (acc)','CSPX.L'],
+  ['EQQQ.L','Invesco Nasdaq-100','EQQQ.L'],['ISF.L','iShares Core FTSE 100','ISF.L'],['VUKE.L','Vanguard FTSE 100','VUKE.L'],['VMID.L','Vanguard FTSE 250','VMID.L'],
+  ['VWRL.L','Vanguard FTSE All-World (dist)','VWRL.L'],['VWRP.L','Vanguard FTSE All-World (acc)','VWRP.L'],['SWDA.L','iShares Core MSCI World','SWDA.L'],
+  ['VEVE.L','Vanguard FTSE Developed World','VEVE.L'],['VFEM.L','Vanguard FTSE Emerging Markets','VFEM.L'],['VHYL.L','Vanguard All-World High Dividend','VHYL.L'],
+  ['SGLN.L','iShares Physical Gold','SGLN.L'],['IGLT.L','iShares Core UK Gilts','IGLT.L'],['INRG.L','iShares Global Clean Energy','INRG.L'],
+  ['SPY','SPDR S&P 500','SPY'],['VOO','Vanguard S&P 500','VOO'],['IVV','iShares Core S&P 500','IVV'],['QQQ','Invesco QQQ (Nasdaq-100)','QQQ'],
+  ['VTI','Vanguard Total US Stock Market','VTI'],['DIA','SPDR Dow Jones Industrial Average','DIA'],['IWM','iShares Russell 2000','IWM'],['VT','Vanguard Total World Stock','VT'],
+  ['VXUS','Vanguard Total International Stock','VXUS'],['SCHD','Schwab US Dividend Equity','SCHD'],['VUG','Vanguard Growth','VUG'],['VTV','Vanguard Value','VTV'],
+  ['SMH','VanEck Semiconductor','SMH'],['GLD','SPDR Gold Shares','GLD'],['SLV','iShares Silver Trust','SLV'],['TLT','iShares 20+ Year Treasury Bond','TLT'],['BND','Vanguard Total Bond Market','BND']];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function yahoo(t,range){
-  for(let i=0;i<3;i++){try{const r=await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${ySym(t)}?range=${range}&interval=1d`,UA);
+async function yahoo(t,range,ys){
+  for(let i=0;i<3;i++){try{const r=await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${ys||ySym(t)}?range=${range}&interval=1d`,UA);
     if(r.status===429){await sleep(4000*(i+1));continue}if(!r.ok)return null;const j=await r.json();return j&&j.chart&&j.chart.result&&j.chart.result[0]}catch(e){await sleep(1500)}}
   return null}
 async function quotes(list,hist){
   const out={};let n=0;
-  for(const [t,name,ix] of list){
-    const res=await yahoo(t,hist?'1y':'1d');n++;
+  for(const [t,name,ix,ys,key] of list){
+    const res=await yahoo(t,hist?'1y':'1d',ys);n++;const K=key||t+'.L';
     if(res&&res.meta){const m=res.meta,c=num(m.regularMarketPrice);let pc=hist?null:num(m.chartPreviousClose)??num(m.previousClose);
       if(hist&&res.timestamp&&res.indicators&&res.indicators.quote&&res.indicators.quote[0]){   // previous close from the daily closes
         const ts=res.timestamp,cl=res.indicators.quote[0].close,day=x=>new Date(x*1000).toLocaleDateString('en-GB',{timeZone:'Europe/London'});
         const idx=ts.map((x,k)=>k).filter(k=>num(cl[k])>0),last=idx[idx.length-1];
         if(last!=null){const k=day(ts[last])===day(m.regularMarketTime)?idx[idx.length-2]:last;pc=k!=null?num(cl[k]):null}}
-      if(c>0){const toGBX=/^GBP$/.test(m.currency)?100:1;   // a few UK listings are quoted in pounds, not pence
-        out[t+'.L']={n:name,ix,c:+(c*toGBX).toFixed(2),pc:pc>0?+(pc*toGBX).toFixed(2):null,dp:pc>0?+((c/pc-1)*100).toFixed(2):null,tm:m.regularMarketTime||null};
+      if(c>0){const usd=/^USD$/i.test(m.currency),toGBX=/^GBP$/.test(m.currency)?100:1;   // pence, except funds quoted in dollars
+        out[K]={n:name,ix,cu:usd?'USD':'GBX',c:+(c*toGBX).toFixed(2),pc:pc>0?+(pc*toGBX).toFixed(2):null,dp:pc>0?+((c/pc-1)*100).toFixed(2):null,tm:m.regularMarketTime||null};
         if(hist&&res.timestamp&&res.indicators&&res.indicators.quote&&res.indicators.quote[0]){const cl=res.indicators.quote[0].close;
           const d=[],v=[];res.timestamp.forEach((x,k)=>{if(num(cl[k])>0){d.push(x);v.push(+(cl[k]*toGBX).toFixed(2))}});
-          if(v.length>20){out[t+'.L'].pc=out[t+'.L'].pc;fs.mkdirSync(path.join(DATA,'ukp'),{recursive:true});fs.writeFileSync(path.join(DATA,'ukp',(t+'.L').replace(/[^A-Za-z0-9.\-]/g,'_')+'.json'),JSON.stringify({t:NOW,d,c:v}))}}}}
+          if(v.length>20){fs.mkdirSync(path.join(DATA,'ukp'),{recursive:true});fs.writeFileSync(path.join(DATA,'ukp',K.replace(/[^A-Za-z0-9.\-]/g,'_')+'.json'),JSON.stringify({t:NOW,d,c:v}))}}}}
     if(n%50===0)console.log(`UK ${n}/${list.length}`);
     await sleep(250)}
   return out}
 
 (async()=>{
-  const list=await members();
-  if(!list.length){console.log('No UK members.');return}
+  const ld0=new Date(new Date(NOW).toLocaleString('en-US',{timeZone:'Europe/London'})),lm0=ld0.getHours()*60+ld0.getMinutes();
+  const london=process.env.UK_SCOPE!=='funds'&&(process.env.UK_HISTORY||(lm0>=7*60+50&&lm0<=17*60+10));
+  const members0=london?await members():[];
+  const list=[...members0,...FUNDS.map(([k,n,ys])=>[k.replace(/\.L$/,''),n,'ETF',ys,k])];
   // a year of daily closes once a day (after London closes), otherwise just today's price
   const old0=read('uk.json',{}),ld=new Date(new Date(NOW).toLocaleString('en-US',{timeZone:'Europe/London'})),lm=ld.getHours()*60+ld.getMinutes();
   const hist=!!process.env.UK_HISTORY||!old0.histT||(lm>=16*60+40&&NOW-old0.histT>12*36e5);
@@ -71,6 +83,6 @@ async function quotes(list,hist){
   console.log(`UK prices: ${n} of ${list.length}`);
   if(n<list.length*0.5){console.log('Too few prices, keeping the previous file.');return}
   const old=read('uk.json',{stocks:{}});
-  for(const [t,nm,ix] of list){const k=t+'.L';if(!q[k]&&old.stocks[k])q[k]=old.stocks[k]}
+  for(const k in old.stocks)if(!q[k])q[k]=old.stocks[k];   // keep what this run didn't update
   write('uk.json',{t:NOW,histT:hist?NOW:old0.histT,stocks:q});
 })().catch(e=>{console.error(e);process.exit(1)});
