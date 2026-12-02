@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: node scripts/uk.js
+      - run: node scripts/uk_probe.js && node scripts/uk.js
       - name: Save
         run: |
           git config user.name "stock-signal-bot"
