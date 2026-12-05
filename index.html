@@ -263,7 +263,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 41.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 42.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="score.js"></script>
@@ -314,7 +314,7 @@ peind:['P/E vs industry','This company’s P/E divided by the median P/E of its 
  action:['Buy more, hold, trim or sell','Each holding gets an action from simple rules: Sell if the score is 3.5 or less; Trim if one stock is over 30% of your money or trades well above fair value; Take profit if you are up 50%+ and the score has weakened; Buy more if the score is 6.5+ and the price is below fair value; otherwise Hold.','Fair value comes from the DCF on each stock’s page. Buy below is 15% under it, sell above is 20% over it.'],
  track:['Track record','Every week the app saves its Top 10 buys and Top 10 sells with their prices, plus analysts’ 10 favourite stocks and the S&P 500. Later it checks how each group has done since.','If the score works, its buys should beat the S&P 500 and analysts’ picks, and its sells should do worst. Returns are equal-weighted price changes without dividends.'],
  pro:['Signal Pro','A third pretend $1,000 account with stricter rules. It holds up to 8 Buy-rated stocks, puts more money into higher scores (never more than 20% in one stock) and checks prices every 30 minutes while the US market is open. It never holds more than 2 stocks from the same sector (for example banks and other financials count as one sector): extras are sold, weakest score first. It sells a stock if it falls 8% below what it paid (stop-loss), falls 12% from its highest price since buying (trailing stop), or its score drops below 5. A stock it sold isn\'t bought back until the next daily scan. Empty spots are filled with the best Buy stocks it doesn\'t own.','It\'s compared with $1,000 put into the S&P 500 on the day Signal Pro started. No trading fees are included.'],
- share:['Who leads the industry','Each slice is a company’s share of the total yearly revenue of all the companies in the same industry that the app tracks (about 1,000 large companies listed in the US). Revenue is worked out from market value ÷ price-to-sales. Private companies and companies listed only outside the US aren’t included, so the real market shares can be lower.','Market value share is how much of the industry’s combined stock-market value each company makes up.'],
+ share:['Who leads the industry','Each slice is a company’s share of the total yearly revenue of the companies the app tracks in the same S&P sub-industry (for example “Semiconductors” or “Technology Hardware”), or the same broader industry when a sub-industry has too few companies (about 1,000 large companies listed in the US). Revenue is worked out from market value ÷ price-to-sales. Private companies and companies listed only outside the US aren’t included, so the real market shares can be lower.','Market value share is how much of the industry’s combined stock-market value each company makes up.'],
  sugg:['Ways to change your portfolio','Three example plans built from your holdings, their scores, how much of your money is in each, how much each stock tends to move with the market (beta), and the app’s top Buy stocks. Higher risk puts more money into fewer high-scoring stocks; lower risk moves money into an S&P 500 fund so no single company can hurt you much.','These are rules of thumb to help you think, not financial advice. Check the trades yourself before doing anything in Trading 212.'],
  sectors:['Sectors today','How each of the 11 market sectors is doing today, measured by the S&P sector fund that tracks it (for example XLK for technology, XLF for banks and other financials). Updated every 30 minutes while the US market is open.','The top three are today’s biggest risers. Sectors often move together because of news like interest rates or oil prices, so this shows where money is flowing.'],
  paper:['Practice accounts','Two pretend accounts that each started with $1,000 on the same day. The Signal account buys the 5 highest-scoring stocks, sells any holding whose score falls to Sell (3.5 or below), and spends the cash on the next best Buy. The S&P 500 account puts everything into SPY and never trades.','Trades happen at most once a day, when the app is open and the market scan is fresh. No trading fees are included.'],
@@ -790,9 +790,13 @@ function aboutHTML(sym,d){const a=S.about&&S.about[sym],inc=S.income&&S.income[s
 // ---------- industry share pie ----------
 const PIE=['#2563eb','#00a86b','#f59e0b','#8b5cf6','#06b6d4','#ec4899','#9ca3af'];
 function shareHTML(sym,d){
-  if(!S.mk||!d.ind)return '';
-  const rev=x=>x&&x.m&&x.m.mcap>0&&x.m.ps>0?x.m.mcap/x.m.ps:null;
-  const peers=Object.entries(S.mk.stocks).filter(([s,x])=>x.ind===d.ind&&rev(x)).map(([s,x])=>({s,n:x.name||s,r:rev(x),c:x.m.mcap}));
+  if(!S.mk)return '';const me0=S.mk.stocks[sym]||d;
+  // yearly revenue ≈ market value ÷ price-to-sales; a foreign company's value counts only once it's converted to dollars
+  const rev=x=>x&&x.m&&x.m.mcap>0&&x.m.ps>0&&(x.m.cur||x.sub)?x.m.mcap/x.m.ps:null;   // S&P members, or companies whose currency is known
+  // group by the official S&P sub-industry when there are enough companies in it, otherwise by the broader industry
+  const bySub=me0.sub?Object.entries(S.mk.stocks).filter(([s,x])=>x.sub===me0.sub&&rev(x)):[];
+  const useSub=bySub.length>=3,grp=useSub?me0.sub:me0.ind;if(!grp)return '';
+  const peers=(useSub?bySub:Object.entries(S.mk.stocks).filter(([s,x])=>x.ind===me0.ind&&rev(x))).map(([s,x])=>({s,n:x.name||s,r:rev(x),c:x.m.mcap}));
   if(peers.length<2||!peers.find(p=>p.s===sym))return '';
   const R=peers.reduce((t,p)=>t+p.r,0),C=peers.reduce((t,p)=>t+p.c,0);peers.sort((a,b)=>b.r-a.r);
   let top=peers.slice(0,5);if(!top.find(p=>p.s===sym))top=[...peers.slice(0,4),peers.find(p=>p.s===sym)];
@@ -805,7 +809,7 @@ function shareHTML(sym,d){
     return `<path d="M${P(o,a0)} A${o},${o} 0 ${large} 1 ${P(o,a1)} L${P(ri,a1)} A${ri},${ri} 0 ${large} 0 ${P(ri,a0)}Z" fill="${col}" stroke="var(--bg)" stroke-width="1.5"${hi?'':' opacity="0.85"'}/>`}).join('');
   const leg=sl.map((p,i)=>`<li${p.s===sym?' style="font-weight:700"':''}${p.k?` data-open="${esc(p.s)}" style="cursor:pointer${p.s===sym?';font-weight:700':''}"`:''}><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${p.k?PIE[i%6]:PIE[6]};margin-right:6px"></i>${esc(p.k?p.s:p.n)}${p.k?` <span class="muted">${esc(p.n)}</span>`:''}</span><span>${f(p.r/R*100,1)}%</span></li>`).join('');
   return `<section class="blk"><h3>Who leads the industry ${ib('share')}</h3>
-  <p style="margin:0 0 10px">${esc(nm)} makes <b>${f(me.r/R*100,1)}%</b> of the yearly revenue of the ${peers.length} “${esc(d.ind)}” companies the app tracks, ranking <b>#${rank}</b>. It’s ${f(me.c/C*100,1)}% of their combined market value.</p>
+  <p style="margin:0 0 10px">${esc(nm)} makes <b>${f(me.r/R*100,1)}%</b> of the yearly revenue of the ${peers.length} “${esc(grp)}” companies the app tracks, ranking <b>#${rank}</b>. It’s ${f(me.c/C*100,1)}% of their combined market value.</p>
   <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center"><svg viewBox="0 0 180 180" width="180" height="180" role="img" aria-label="Share of industry revenue">${arcs}<text x="90" y="86" text-anchor="middle" font-size="20" font-weight="700" fill="var(--ink)">${f(me.r/R*100,0)}%</text><text x="90" y="104" text-anchor="middle" font-size="11" fill="var(--mut)">${esc(sym)}</text></svg>
   <ul class="log" style="flex:1;min-width:200px;margin:0">${leg}</ul></div>
   <p class="note">Industry total revenue about $${f(R/1e3,0)} billion a year. Only companies listed in the US are included.</p></section>`}
@@ -1105,7 +1109,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=41;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
+const APPV=42;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
   if(m&&+m[1]>APPV){let last=0;try{last=+sessionStorage.getItem('ss.reload')||0}catch(e){}if(Date.now()-last<6e4)return;try{sessionStorage.setItem('ss.reload',Date.now())}catch(e){}
     if('caches' in window){try{const c=await caches.open('signal-v1'),base=location.origin+location.pathname.replace(/index\.html$/,'');await c.put(new Request(base+'index.html'),new Response(t,{headers:{'content-type':'text/html'}}));const sc=await fetch('score.js?v='+Date.now(),{cache:'no-store'});if(sc.ok)await c.put(new Request(base+'score.js'),sc)}catch(e){}}
     location.reload()}}catch(e){}}

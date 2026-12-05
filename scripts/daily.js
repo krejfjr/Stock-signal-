@@ -109,6 +109,12 @@ async function push(title,body,{tags='chart_with_upwards_trend',prio=3}={}){
   const list=await universe(),seen=new Set(),U=[];
   for(const x of [...list,...SS.UNI])if(!seen.has(x[0])){seen.add(x[0]);U.push(x)}
   // refresh slow-changing data (profile, analysts, earnings) for a seventh of the list each day
+  // exchange rates (local currency per US dollar): foreign companies report market value in their home currency
+  let RATES={};
+  try{const j=await(await fetch('https://open.er-api.com/v6/latest/USD')).json();if(j&&j.rates)RATES=j.rates}catch(e){}
+  if(!RATES.EUR)try{const j=await(await fetch('https://api.frankfurter.app/latest?from=USD')).json();if(j&&j.rates)RATES=j.rates}catch(e){}
+  const usdOf=(v,cur)=>v==null?null:!cur||cur==='USD'?v:RATES[cur]>0?v/RATES[cur]:null;
+  const isForeign=sym=>FOREIGN.some(f=>f[0]===sym);
   const slot=Math.floor(NOW/DAY)%7,due=(i,t)=>!t||NOW-t>WEEK+DAY||(i%7===slot&&NOW-t>DAY);
   let n=0;
   const fetchOne=async(sym,name,i,old,full)=>{
@@ -119,14 +125,15 @@ async function push(title,body,{tags='chart_with_upwards_trend',prio=3}={}){
       hist:{pe:series(mt.series&&mt.series.quarterly&&(mt.series.quarterly.peTTM||mt.series.quarterly.pe)),margin:series(mt.series&&mt.series.quarterly&&mt.series.quarterly.netMargin)},
       logo:old.logo||null,rec:old.rec||null,recT:old.recT||0,earn:old.earn||[],earnT:old.earnT||0,shares:old.shares||[],profT:old.profT||0,sh:old.sh||[]};
     if(!d.hist.pe.length){const oh=HIST[sym]||old.hist;if(oh)d.hist=oh}
-    if(full!==false&&due(i,d.profT)){const p=await api('stock/profile2',{symbol:sym});if(p&&p.name){d.name=p.name;if(p.logo)d.logo=p.logo;d.ind=p.finnhubIndustry||d.ind;d.m.mcap=num(p.marketCapitalization);
+    if(full!==false&&(due(i,d.profT)||(isForeign(sym)&&!(old.m&&old.m.cur)))){const p=await api('stock/profile2',{symbol:sym});if(p&&p.name){d.name=p.name;if(p.logo)d.logo=p.logo;d.ind=p.finnhubIndustry||d.ind;d.m.cur=p.currency||'USD';d.m.mcap=usdOf(num(p.marketCapitalization),d.m.cur);
       if(num(p.shareOutstanding)>0){d.shares=d.shares.filter(x=>NOW-x.t<400*DAY);d.shares.push({t:NOW,v:p.shareOutstanding})}}d.profT=NOW}
-    else if(old.m)d.m.mcap=old.m.mcap;
+    else if(old.m){d.m.mcap=old.m.mcap;d.m.cur=old.m.cur}
+    if(isForeign(sym)&&!d.m.cur)d.m.mcap=null;   // home-currency value we can't convert yet
     if(full!==false&&due(i,d.recT)){const rc=await api('stock/recommendation',{symbol:sym});const r0=Array.isArray(rc)&&rc[0];if(r0)d.rec={sb:r0.strongBuy||0,b:r0.buy||0,h:r0.hold||0,s:r0.sell||0,ss:r0.strongSell||0,period:r0.period};d.recT=NOW}
     if(full!==false&&due(i,d.earnT)){const e=await api('stock/earnings',{symbol:sym,limit:4});if(Array.isArray(e))d.earn=e.slice(0,4).map(x=>({actual:num(x.actual),estimate:num(x.estimate),period:x.period}));d.earnT=NOW}
     const sh=d.shares;if(sh.length>=2){const a=sh[0],b=sh[sh.length-1],yrs=(b.t-a.t)/(365*DAY);if(yrs>=60/365)d.dil=((b.v/a.v)**(1/yrs)-1)*100}
     return d};
-  for(let i=0;i<U.length;i++){const [sym,name,,,sec]=U[i];const d=await fetchOne(sym,name,i,P0[sym]||{});if(d){d.sec=sec||(P0[sym]&&P0[sym].sec)||SS.sectorOf(d.ind);stocks[sym]=d}if(++n%25===0)console.log(`Scanned ${n}/${U.length}`)}
+  for(let i=0;i<U.length;i++){const [sym,name,,sub,sec]=U[i];const d=await fetchOne(sym,name,i,P0[sym]||{});if(d){d.sec=sec||(P0[sym]&&P0[sym].sec)||SS.sectorOf(d.ind);d.sub=sub||(P0[sym]&&P0[sym].sub)||null;stocks[sym]=d}if(++n%25===0)console.log(`Scanned ${n}/${U.length}`)}
 
   const ctx=SS.buildCtx(stocks),changes=[];
   for(const sym in stocks){const d=stocks[sym],before=P0[sym]&&P0[sym].sc&&P0[sym].sc.v,sc=SS.scoreOne(sym,d,ctx,null);if(!sc||sc.s==null){d.sc=null;continue}
