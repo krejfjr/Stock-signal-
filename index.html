@@ -265,7 +265,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 44.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 45.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="score.js"></script>
@@ -1114,7 +1114,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=44;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
+const APPV=45;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
   if(m&&+m[1]>APPV){let last=0;try{last=+sessionStorage.getItem('ss.reload')||0}catch(e){}if(Date.now()-last<6e4)return;try{sessionStorage.setItem('ss.reload',Date.now())}catch(e){}
     if('caches' in window){try{const c=await caches.open('signal-v1'),base=location.origin+location.pathname.replace(/index\.html$/,'');await c.put(new Request(base+'index.html'),new Response(t,{headers:{'content-type':'text/html'}}));const sc=await fetch('score.js?v='+Date.now(),{cache:'no-store'});if(sc.ok)await c.put(new Request(base+'score.js'),sc)}catch(e){}}
     location.reload()}}catch(e){}}
@@ -1251,8 +1251,11 @@ function acctRender(){keyLockRender();const box=$('#acct');if(!box)return;box.hi
   if(user){const t=store.get('ss.syncT','');b.innerHTML=`<div class="row" style="justify-content:space-between"><div><b>${esc(user.email)}</b><div class="muted">${t?'Saved to your account '+esc(new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):'Saving…'}</div></div><div class="row">${isAdmin?'<a href="#admin" id="acctAdmin"><button class="pri" tabindex="-1">Admin</button></a>':''}<button id="acOut">Sign out</button></div></div>`;return}
   b.innerHTML=`<p class="muted" style="margin:0 0 8px">Sign in to save your portfolio, watchlist, settings and keys online and use them on any device.</p>
     <div class="stack-g" style="max-width:420px"><input type="text" id="acEmail" placeholder="you@example.com" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" aria-label="Email"><input type="password" id="acPw" placeholder="Password (8+ characters)" autocomplete="current-password" aria-label="Password">
-    <div class="row"><button class="pri" id="acIn">Log in</button><button id="acUp">Create account</button><button class="ghost" id="acForgot">Forgot password?</button></div></div>`}
-async function acctInit(){if(!acctOn())return;acctRender();
+    <div class="row"><button class="pri" id="acIn">Log in</button><button id="acUp">Create account</button><button class="ghost" id="acForgot">Forgot password?</button></div>
+    ${OAUTH.length?`<div class="row" style="align-items:center;gap:10px"><span class="muted" style="font-size:13px">or</span>${OAUTH.includes('google')?`<button id="acGoogle" style="display:inline-flex;align-items:center;gap:8px"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" style="pointer-events:none"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6C44 38 46.5 31.9 46.5 24.5z"/><path fill="#FBBC05" d="M10.6 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-5 2.3-8.2 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Continue with Google</button>`:''}${OAUTH.includes('apple')?`<button id="acApple" style="display:inline-flex;align-items:center;gap:8px"><svg width="16" height="18" viewBox="0 0 814 1000" aria-hidden="true" fill="currentColor" style="pointer-events:none"><path d="M788 341c-6 4-108 62-108 190 0 148 130 200 134 202-1 3-21 72-69 142-43 62-88 124-156 124s-86-40-165-40c-77 0-104 41-166 41s-106-57-156-127C44 791 0 669 0 553c0-186 121-285 240-285 63 0 116 42 156 42 38 0 97-44 169-44 27 0 126 2 223 75zM554 159c30-35 51-84 51-133 0-7-1-14-2-19-48 2-105 32-140 72-27 30-52 79-52 129 0 8 1 15 2 18 3 1 9 2 14 2 43 0 97-29 127-69z"/></svg>Continue with Apple</button>`:''}</div>`:''}</div>`}
+let OAUTH=[];
+async function loadProviders(){try{const r=await fetch(CFG.supabaseUrl+'/auth/v1/settings',{headers:{apikey:CFG.supabaseKey}});const j=await r.json();OAUTH=['google','apple'].filter(k=>j&&j.external&&j.external[k]);if(OAUTH.length)acctRender()}catch(e){}}
+async function acctInit(){if(acctOn())loadProviders();if(!acctOn())return;acctRender();
   try{await loadSb()}catch(e){acctMsg(e.message);return}
   sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'ss.auth'}});
   sb.auth.onAuthStateChange((ev,session)=>{const was=user&&user.id;user=session&&session.user||null;
@@ -1266,7 +1269,8 @@ document.addEventListener('click',async e=>{const id=e.target.id;if(!/^ac|^acct/
   if(id==='acctLater'){store.set('ss.noacct',true);renderHome();return}
   if(!sb){acctMsg('The account service is still loading. Try again in a moment.');return}
   const email=($('#acEmail')||{}).value,pw=($('#acPw')||{}).value;
-  if(id==='acIn'||id==='acUp'){if(!email||!/@/.test(email)){acctMsg('Enter your email address.');return}if(!pw||pw.length<8){acctMsg('Use a password of at least 8 characters.');return}
+  if(id==='acGoogle'||id==='acApple'){const r=await sb.auth.signInWithOAuth({provider:id==='acGoogle'?'google':'apple',options:{redirectTo:location.origin+location.pathname}});if(r.error)acctMsg(r.error.message);return}
+if(id==='acIn'||id==='acUp'){if(!email||!/@/.test(email)){acctMsg('Enter your email address.');return}if(!pw||pw.length<8){acctMsg('Use a password of at least 8 characters.');return}
     e.target.disabled=true;acctMsg(id==='acIn'?'Logging in…':'Creating your account…');
     const r=id==='acIn'?await sb.auth.signInWithPassword({email,password:pw}):await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:location.origin+location.pathname}});
     e.target.disabled=false;
