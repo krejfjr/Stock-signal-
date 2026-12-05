@@ -38,7 +38,7 @@ button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--
 button.pri{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}
 button.ghost{background:transparent;border-color:transparent}
 button:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--sl);outline-offset:2px}
-input[type=text],input[type=number],input[type=search]{min-height:46px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);width:100%}
+input[type=text],input[type=number],input[type=search],input[type=password],input[type=email]{min-height:46px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);width:100%}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 /* app bar + navigation */
 .appbar{position:sticky;top:0;z-index:15;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) max(4vw,16px) 10px}
@@ -171,7 +171,7 @@ button{font-weight:700;border-radius:12px}
 .tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .gauge{border-radius:18px}.grid div{border-radius:14px}
 .sl input[type=range]{accent-color:var(--buy)}
-input[type=text],input[type=number],input[type=search]{background:var(--pan);border-color:transparent}
+input[type=text],input[type=number],input[type=search],input[type=password],input[type=email]{background:var(--pan);border-color:transparent}
 .res{border-radius:14px}
 .co{display:flex;align-items:center;gap:12px;min-width:0}
 .lo{position:relative;flex:none;width:var(--s,38px);height:var(--s,38px);border-radius:28%;background:var(--pan);display:grid;place-items:center;overflow:hidden;font-weight:800;font-size:calc(var(--s,38px)*.3);color:var(--mut)}
@@ -215,12 +215,14 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <h3>Appearance</h3>
     <div class="tabs" id="themeSel" role="group" aria-label="Colour theme" style="margin-bottom:18px"><button data-th="auto">Automatic</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>
     <details open><summary><h3 style="margin:0">Live data</h3></summary>
-    <p class="muted" style="margin:0 0 10px">Paste your Finnhub API key (free at <a href="https://finnhub.io/register">finnhub.io/register</a>). It is saved only on this device.</p>
+    <p class="muted" style="margin:0 0 10px">Paste your Finnhub API key (free at <a href="https://finnhub.io/register">finnhub.io/register</a>). It’s saved to your account, so it works on all your devices.</p>
+    <p class="keylock" hidden style="margin:0 0 10px;padding:10px 12px;border-radius:10px;background:var(--pan);border:1px solid var(--line);font-size:14px"><b>Log in to add API keys.</b> Create a free account or log in under <b>Account</b> at the top of Settings. Keys are saved to your account, so they’re never lost if your phone clears the app.</p>
     <div class="row"><div style="flex:1 1 260px"><input type="text" id="keyIn" placeholder="Finnhub API key" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" name="fh-token-input"></div><button class="pri" id="keySave">Save</button><button id="keyTest">Test key</button><button id="keyClear">Use sample data</button></div>
     <p class="muted" id="keyMsg" style="margin:10px 0 0" aria-live="polite"></p>
     </details>
     <details><summary><h3 style="margin:0">Price charts</h3></summary>
-    <p class="muted" style="margin:0 0 10px">For full price history and candles, paste a free key from <a href="https://twelvedata.com/register">twelvedata.com</a> (8 charts a minute, 800 a day). Saved only on this device.</p>
+    <p class="muted" style="margin:0 0 10px">For full price history and candles, paste a free key from <a href="https://twelvedata.com/register">twelvedata.com</a> (8 charts a minute, 800 a day). Saved to your account.</p>
+    <p class="keylock" hidden style="margin:0 0 10px;padding:10px 12px;border-radius:10px;background:var(--pan);border:1px solid var(--line);font-size:14px"><b>Log in to add API keys.</b> You need a free account first (Account, at the top of Settings).</p>
     <div class="row"><div style="flex:1 1 260px"><input type="text" id="tdIn" placeholder="Twelve Data API key" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" name="td-token-input"></div><button class="pri" id="tdSave">Save</button></div>
     <p class="muted" id="tdMsg" style="margin:10px 0 0" aria-live="polite"></p>
     </details>
@@ -263,7 +265,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 42.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 43.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="score.js"></script>
@@ -509,7 +511,7 @@ const cleanList=v=>Array.isArray(v)?[...new Set(v.filter(x=>typeof x==='string'&
 const cleanPort=v=>Array.isArray(v)?v.filter(h=>h&&typeof h==='object'&&typeof h.s==='string'&&TICK.test(h.s)&&num(h.sh)>0&&num(h.px)>=0).map(h=>({...h,n:typeof h.n==='string'?h.n.slice(0,120):undefined})).slice(0,500):[];
 const cleanObj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
 const S={key:String(store.get('ss.key','')||'').replace(/[^A-Za-z0-9]/g,''),list:cleanList(store.get('ss.list',['MU','NVDA','AAPL','SPCX','ANT'])),port:cleanPort(store.get('ss.port',[])),sel:null,data:{},dcf:cleanObj(store.get('ss.dcf2',{})),err:'',chart:'pe',view:'home',scan:cleanObj(store.get('ss.scan',{})),edit:null,prefill:''};
-try{const qk=new URLSearchParams(location.search).get('key');if(qk){S.key=qk.replace(/[^A-Za-z0-9]/g,'');store.set('ss.key',S.key);history.replaceState(null,'',location.pathname+location.hash)}}catch(e){}
+try{const qk=new URLSearchParams(location.search).get('key');if(qk){const k=qk.replace(/[^A-Za-z0-9]/g,'');if(window.SIGNAL_CONFIG&&window.SIGNAL_CONFIG.supabaseUrl&&!store.get('ss.auth',null)){try{sessionStorage.setItem('ss.pendingKey',k)}catch(e){}}else{S.key=k;store.set('ss.key',S.key)}history.replaceState(null,'',location.pathname+location.hash)}}catch(e){}
 const live=()=>!!S.key;
 if(S.port.some(h=>!h.a)){for(const h of S.port)if(!h.a)h.a=Date.now();store.set('ss.port',S.port)}
 S.prange=store.get('ss.prange','1M');
@@ -675,7 +677,7 @@ function renderHome(){
     <div class="card"><div class="head"><h3>Top buys ${ib('rank')}</h3><span class="pill">Highest scores</span></div>${r.buys.length?`<ul class="rows">${r.buys.map((x,i)=>rankRow(x.s,i,true)).join('')}</ul>`:empty(false)}</div>
     <div class="card"><div class="head"><h3>Top sells</h3><span class="pill">Lowest scores</span></div>${r.sells.length?`<ul class="rows">${r.sells.map((x,i)=>rankRow(x.s,i,false)).join('')}</ul>`:empty(true)}</div>
   </div>
-  <div class="muted">${live()&&S.mk?`Ranking ${uniSyms().length} companies (S&P 500, S&P 400 mid-caps and big foreign companies listed in the US) from the daily run (${esc(runTime())}), updated with live prices. Scores are averaged over the last 3 days. Tap any stock for its full analysis.`:live()?(done<tot?`Scanning the market: ${done} of ${tot} large US companies scored. Rankings fill in as it goes.<div class="prog"><i style="width:${done/tot*100}%"></i></div>`:`Ranking ${r.n} large US companies, rescored every 6 hours. Tap any stock for its full analysis.`):'Sample mode ranks only the 5 sample stocks. Tap ⚙ and add your Finnhub key to rank about 100 of the largest US companies.'}</div></div>`;
+  <div class="muted">${live()&&S.mk?`Ranking ${uniSyms().length} companies (S&P 500, S&P 400 mid-caps and big foreign companies listed in the US) from the daily run (${esc(runTime())}), updated with live prices. Scores are averaged over the last 3 days. Tap any stock for its full analysis.`:live()?(done<tot?`Scanning the market: ${done} of ${tot} large US companies scored. Rankings fill in as it goes.<div class="prog"><i style="width:${done/tot*100}%"></i></div>`:`Ranking ${r.n} large US companies, rescored every 6 hours. Tap any stock for its full analysis.`):'Sample mode ranks only the 5 sample stocks. Tap ⚙, log in (or create a free account), then add your Finnhub key to rank about 1,000 companies.'}</div></div>`;
 }
 
 // ---------- watchlist ----------
@@ -890,7 +892,7 @@ function renderTrack(){renderTrack0();drawPaper();drawPro()}
 function renderTrack0(){
   const el=$('#v-track');const T=S.track,days=T.length?(Date.now()-T[0].t)/864e5:0,l=T[T.length-1];
   const intro=`<div class="card"><h2>Does the score work?</h2><p class="muted" style="margin:8px 0 0">Every week the app saves its Top 10 buys and sells, analysts’ 10 favourite stocks and the S&P 500, then tracks how each has done since. If the score is any good, its buys should finish top and its sells bottom. ${ib('track')}</p></div>`;
-  if(!live()){el.innerHTML=`<div class="stack-g">${intro}<div class="card empty">Tracking needs live data. Tap ⚙ to add your Finnhub key.</div></div>`;return}
+  if(!live()){el.innerHTML=`<div class="stack-g">${intro}<div class="card empty">Tracking needs live data. Tap ⚙, log in, then add your Finnhub key.</div></div>`;return}
   const done=UNI.filter(u=>fresh(u[0])).length,recent=l&&Date.now()-l.t<864e5,canSnap=ranked().n>=60&&!recent;
   const setup=`<div class="card"><h3>Turn on the daily run</h3><p class="muted" style="margin:0 0 8px">Right now snapshots and practice trades only happen while this app is open. A free GitHub job can do them every weekday at 7:30pm UK, even with your phone off:</p><ol class="muted" style="margin:0;padding-left:20px"><li>On github.com open your Stock-signal- repository, then Settings › Secrets and variables › Actions › New repository secret.</li><li>Name it FINNHUB_KEY, paste your key and save.</li><li>Open the Actions tab, choose “Daily market scan” and press Run workflow.</li></ol></div>`;
   const status=`<div class="card"><div class="head"><div><h3>${T.length?T.length+' snapshot'+(T.length===1?'':'s'):'No snapshots yet'}</h3><p class="muted" style="margin:0">${T.length?`Tracking since ${new Date(T[0].t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})} · next automatic snapshot ${Math.max(0,Math.ceil(7-(Date.now()-l.t)/864e5))===0?'when the next scan finishes':'in '+Math.ceil(7-(Date.now()-l.t)/864e5)+' days'}`:canSnap?'The first snapshot is saved automatically once the market scan finishes.':`Waiting for the market scan: ${done} of ${UNI.length} companies scored.`}</p></div><button id="snapNow" ${canSnap?'':'disabled'}>${recent?'Saved today':'Save a snapshot now'}</button></div><p class="note">Snapshots are saved on this device and only taken while the app is open, so open it at least once a week.</p></div>`;
@@ -1109,7 +1111,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=42;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
+const APPV=43;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
   if(m&&+m[1]>APPV){let last=0;try{last=+sessionStorage.getItem('ss.reload')||0}catch(e){}if(Date.now()-last<6e4)return;try{sessionStorage.setItem('ss.reload',Date.now())}catch(e){}
     if('caches' in window){try{const c=await caches.open('signal-v1'),base=location.origin+location.pathname.replace(/index\.html$/,'');await c.put(new Request(base+'index.html'),new Response(t,{headers:{'content-type':'text/html'}}));const sc=await fetch('score.js?v='+Date.now(),{cache:'no-store'});if(sc.ok)await c.put(new Request(base+'score.js'),sc)}catch(e){}}
     location.reload()}}catch(e){}}
@@ -1140,7 +1142,7 @@ let tmr;document.addEventListener('input',e=>{
     const all=[...(S.mk?Object.entries(S.mk.stocks).map(([s,d])=>[s,d.name||s]):UNI),...(S.uk?Object.entries(S.uk.stocks).map(([s,d])=>[s,d.n+(d.ix==='ETF'?' (index fund)':' (London)')]):[])],items=[];
     for(const [s,n] of [...all,...Object.entries(DEMO).map(([s,d])=>[s,d.name])]){const sl=s.toLowerCase(),nl=(n||'').toLowerCase();const r=sl===ql?0:sl.startsWith(ql)?1:nl.startsWith(ql)?2:nl.includes(ql)?3:-1;if(r>=0&&!items.find(x=>x.s===s))items.push({s,n,r})}
     items.sort((a,b)=>a.r-b.r||a.s.length-b.s.length);
-    const show=()=>{if(inp.value.trim()!==q)return;ul.innerHTML=items.slice(0,8).map(row).join('')||(live()?'<li class="muted">Searching…</li>':/^[A-Za-z]{1,5}$/.test(q)?row({s:q.toUpperCase(),n:'Add your key to load live data'}):'<li class="muted">No matches</li>')};
+    const show=()=>{if(inp.value.trim()!==q)return;ul.innerHTML=items.slice(0,8).map(row).join('')||(live()?'<li class="muted">Searching…</li>':/^[A-Za-z]{1,5}$/.test(q)?row({s:q.toUpperCase(),n:'Log in and add your key to load live data'}):'<li class="muted">No matches</li>')};
     show();
     if(!live()||items.length>=8)return;
     tmr=setTimeout(async()=>{try{const r=await api('search',{q},'try');for(const x of (r.result||[]))if(!x.symbol.includes('.')&&!items.find(y=>y.s===x.symbol))items.push({s:x.symbol,n:x.description,r:9})}catch(err){}
@@ -1149,8 +1151,8 @@ $('#back').addEventListener('click',()=>{if(history.length>1)history.back();else
 $('#star').addEventListener('click',()=>{const s=S.sel;if(S.list.includes(s))S.list=S.list.filter(x=>x!==s);else S.list.push(s);store.set('ss.list',S.list);updStar()});
 $('#toPort').addEventListener('click',()=>{S.edit=null;S.prefill=S.sel;location.hash='port';setTimeout(()=>{const n=$('#pf-n');if(n)n.focus()},50)});
 $('#keyBtn').addEventListener('click',()=>{const kb=$('#keybox');kb.classList.toggle('on');alertInfo();showCur();$('#tdIn').value=S.tdKey;$('#tdMsg').textContent=S.tdKey?'Chart key ends …'+S.tdKey.slice(-4)+'.':'';$('#keyIn').value=S.key;$('#keyMsg').textContent=S.key?'Current key ends …'+S.key.slice(-4)+'.':'';if(kb.classList.contains('on'))scrollTo(0,0)});
-$('#keySave').addEventListener('click',()=>{S.key=$('#keyIn').value.replace(/[^A-Za-z0-9]/g,'');store.set('ss.key',S.key);S.data={};S.dcf={};store.set('ss.dcf2',{});$('#keyMsg').textContent='Saved key ending …'+S.key.slice(-4)+'.';$('#keybox').classList.remove('on');$('#status').textContent='Loading live data…';loadAll()});
-$('#tdSave').addEventListener('click',async()=>{const k=$('#tdIn').value.replace(/[^A-Za-z0-9]/g,''),m=$('#tdMsg');S.tdKey=k;store.set('ss.td',k);for(const x in pcache)delete pcache[x];
+$('#keySave').addEventListener('click',()=>{if(keysLocked()){$('#keyMsg').textContent='Log in or create an account first (Account, above).';return}S.key=$('#keyIn').value.replace(/[^A-Za-z0-9]/g,'');store.set('ss.key',S.key);S.data={};S.dcf={};store.set('ss.dcf2',{});$('#keyMsg').textContent='Saved key ending …'+S.key.slice(-4)+'.';$('#keybox').classList.remove('on');$('#status').textContent='Loading live data…';loadAll()});
+$('#tdSave').addEventListener('click',async()=>{if(keysLocked()){$('#tdMsg').textContent='Log in or create an account first (Account, above).';return}const k=$('#tdIn').value.replace(/[^A-Za-z0-9]/g,''),m=$('#tdMsg');S.tdKey=k;store.set('ss.td',k);for(const x in pcache)delete pcache[x];
   if(!k){m.textContent='Chart key removed.';return}m.textContent='Checking…';
   try{const j=await(await fetch('https://api.twelvedata.com/time_series?symbol=AAPL&interval=1day&outputsize=1&apikey='+encodeURIComponent(k))).json();m.textContent=j&&j.status==='ok'?'✅ Key works. Open any stock to see its chart.':'❌ Twelve Data said: '+((j&&j.message)||'unknown error')}
   catch(e){m.textContent='❌ Couldn’t reach Twelve Data.'}
@@ -1236,7 +1238,12 @@ async function pull(){if(!sb||!user)return;
     try{localStorage.setItem('ss.syncT',JSON.stringify(data.updated_at));localStorage.removeItem('ss.dirty')}catch(e){}
     location.reload();return}
   if(dirty)await pushNow()}
-function acctRender(){const box=$('#acct');if(!box)return;box.hidden=!acctOn();if(!acctOn())return;const b=$('#acctBody');
+// API keys can only be added while logged in, so they're always backed up to the account
+const keysLocked=()=>acctOn()&&!user;
+function keyLockRender(){const L=keysLocked();document.querySelectorAll('.keylock').forEach(e=>e.hidden=!L);
+  for(const id of ['keyIn','keySave','keyTest','tdIn','tdSave']){const e=$('#'+id);if(e)e.disabled=L}
+  if(!L){let pk=null;try{pk=sessionStorage.getItem('ss.pendingKey')}catch(e){}if(pk&&!S.key){S.key=pk;store.set('ss.key',pk);try{sessionStorage.removeItem('ss.pendingKey')}catch(e){}loadAll()}}}
+function acctRender(){keyLockRender();const box=$('#acct');if(!box)return;box.hidden=!acctOn();if(!acctOn())return;const b=$('#acctBody');
   if(recovering){b.innerHTML=`<p class="muted" style="margin:0 0 8px">Choose a new password.</p><div class="row"><div style="flex:1 1 220px"><input type="password" id="acNew" placeholder="New password (8+ characters)" autocomplete="new-password"></div><button class="pri" id="acSetPw">Save password</button></div>`;return}
   if(user){const t=store.get('ss.syncT','');b.innerHTML=`<div class="row" style="justify-content:space-between"><div><b>${esc(user.email)}</b><div class="muted">${t?'Saved to your account '+esc(new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):'Saving…'}</div></div><div class="row">${isAdmin?'<a href="#admin" id="acctAdmin"><button class="pri" tabindex="-1">Admin</button></a>':''}<button id="acOut">Sign out</button></div></div>`;return}
   b.innerHTML=`<p class="muted" style="margin:0 0 8px">Sign in to save your portfolio, watchlist, settings and keys online and use them on any device.</p>
