@@ -265,7 +265,7 @@ footer{max-width:1180px;margin:10px auto 0;padding:0 max(4vw,16px) 20px;font-siz
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 43.</footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 44.</footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="score.js"></script>
@@ -887,11 +887,11 @@ async function takeSnap(){if(!live()||S.srvTrack)return false;const r=ranked();i
   store.set('ss.track',S.track);return true}
 function autoSnap(){if(S.srvTrack)return;const l=S.track[S.track.length-1];if(!l||Date.now()-l.t>=7*864e5)takeSnap().then(ok=>{if(ok&&S.view==='track')renderTrack()})}
 function perf(sn){const r=a=>{const xs=(a||[]).map(x=>{const d=S.data[x.s];return d&&d.q&&d.q.c&&x.c?(d.q.c/x.c-1)*100:null}).filter(v=>v!==null);return xs.length?xs.reduce((p,c)=>p+c,0)/xs.length:null};
-  return{b:r(sn.buys),s:r(sn.sells),a:r(sn.an),all:r(sn.all),spy:sn.spy&&S.spy?(S.spy/sn.spy-1)*100:null}}
+  return{b:r(sn.buys),s:r(sn.sells),a:r(sn.an),all:r(sn.all),ab:sn.ab?r(sn.ab):null,ah:sn.ah?r(sn.ah):null,as:sn.as?r(sn.as):null,spy:sn.spy&&S.spy?(S.spy/sn.spy-1)*100:null}}
 function renderTrack(){renderTrack0();drawPaper();drawPro()}
 function renderTrack0(){
   const el=$('#v-track');const T=S.track,days=T.length?(Date.now()-T[0].t)/864e5:0,l=T[T.length-1];
-  const intro=`<div class="card"><h2>Does the score work?</h2><p class="muted" style="margin:8px 0 0">Every week the app saves its Top 10 buys and sells, analysts’ 10 favourite stocks and the S&P 500, then tracks how each has done since. If the score is any good, its buys should finish top and its sells bottom. ${ib('track')}</p></div>`;
+  const intro=`<div class="card"><h2>Does the score work?</h2><p class="muted" style="margin:8px 0 0">Every week the app records the real closing price of every Buy, Hold and Sell (about 1,000 stocks), the top 10 of each, analysts’ 10 favourite stocks and the S&P 500, then tracks how each group has done since. If the score is any good, Buys should finish top, Holds in the middle and Sells bottom. ${ib('track')}</p></div>`;
   if(!live()){el.innerHTML=`<div class="stack-g">${intro}<div class="card empty">Tracking needs live data. Tap ⚙, log in, then add your Finnhub key.</div></div>`;return}
   const done=UNI.filter(u=>fresh(u[0])).length,recent=l&&Date.now()-l.t<864e5,canSnap=ranked().n>=60&&!recent;
   const setup=`<div class="card"><h3>Turn on the daily run</h3><p class="muted" style="margin:0 0 8px">Right now snapshots and practice trades only happen while this app is open. A free GitHub job can do them every weekday at 7:30pm UK, even with your phone off:</p><ol class="muted" style="margin:0;padding-left:20px"><li>On github.com open your Stock-signal- repository, then Settings › Secrets and variables › Actions › New repository secret.</li><li>Name it FINNHUB_KEY, paste your key and save.</li><li>Open the Actions tab, choose “Daily market scan” and press Run workflow.</li></ol></div>`;
@@ -899,16 +899,19 @@ function renderTrack0(){
   const status2=S.srvTrack?`<div class="card"><h3>${T.length} weekly snapshot${T.length===1?'':'s'}</h3><p class="muted" style="margin:0">Saved automatically by the daily run every week. Last run ${esc(runTime())}.</p></div>`:status+(S.srv?'':setup);
   if(!T.length){el.innerHTML=`<div class="stack-g">${intro}${paperHTML()}${proHTML()}${status2}</div>`;return}
   const P=T.map(perf),ripe=T.map(sn=>Date.now()-sn.t>864e5),avg=k=>{const v=P.filter((p,i)=>ripe[i]).map(p=>p[k]).filter(x=>x!==null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
-  const G=[['Score’s top buys','b','var(--buy)'],['Analysts’ picks','a','var(--sl)'],['S&P 500','spy','var(--ink)'],['Average big company','all','var(--mut)'],['Score’s top sells','s','var(--sell)']].map(([n,k,c])=>({n,k,c,v:avg(k)}));
+  const nIn=k=>{const x=l&&l[k];return x&&x.length?` (${x.length})`:''};
+  const G=[['Top 10 buys','b','var(--buy)'],['All Buys'+nIn('ab'),'ab','var(--buy)'],['All Holds'+nIn('ah'),'ah','var(--hold)'],['All Sells'+nIn('as'),'as','var(--sell)'],['Top 10 sells','s','var(--sell)'],['Analysts’ picks','a','var(--sl)'],['S&P 500','spy','var(--ink)'],['Average company','all','var(--mut)']].map(([n,k,c])=>({n,k,c,v:avg(k)})).filter(g=>g.v!==null||!['ab','ah','as'].includes(g.k));
   const mx=Math.max(1,...G.map(g=>Math.abs(g.v||0)));
   const bars=G.map(g=>`<div class="tr"><span>${g.n}</span><div class="trk"><b></b>${g.v!==null?`<i style="background:${g.c};${g.v>=0?`left:50%;width:${g.v/mx*50}%`:`right:50%;width:${-g.v/mx*50}%`}"></i>`:''}</div><em class="${g.v>=0?'up':'dn'}">${g.v!==null?pct(g.v):'—'}</em></div>`).join('');
-  const gb=G[0].v,ga=G[1].v,gs=G[2].v,gl=G[4].v;
+  const gv=k=>{const g=G.find(x=>x.k===k);return g?g.v:null};
+  const gb=gv('ab')??gv('b'),ga=gv('a'),gs=gv('spy'),gl=gv('as')??gv('s'),gh=gv('ah');
   let verdict=ripe.some(Boolean)?'Not enough price movement to judge yet.':'First results appear a day after the first snapshot.';
   if(gb!==null){const beats=[gs!==null&&gb>gs?'the S&P 500':null,ga!==null&&gb>ga?'analysts’ picks':null].filter(Boolean);
     verdict=beats.length===2?'So far the score’s buys are beating both the market and the analysts.':beats.length?'So far the score’s buys are beating '+beats[0]+' but not '+(beats[0]==='the S&P 500'?'analysts’ picks':'the S&P 500')+'.':'So far the score’s buys are behind the market. That’s a warning sign if it lasts.';
-    if(gl!==null)verdict+=gb>gl?' Its buys are ahead of its sells, as they should be.':' Its sells are doing better than its buys, which is a bad sign if it continues.'}
+    if(gl!==null)verdict+=gb>gl?' Its buys are ahead of its sells, as they should be.':' Its sells are doing better than its buys, which is a bad sign if it continues.';
+    if(gh!==null&&gl!==null)verdict+=gb>gh&&gh>gl?' Buys beat holds and holds beat sells: the score is ranking stocks in the right order.':''}
   const early=days<90?`<p class="note">⚠️ Only ${Math.max(1,Math.round(days))} day${Math.max(1,Math.round(days))===1?'':'s'} of data. Short-term moves are mostly noise; give it at least 3 months before drawing conclusions.</p>`:'';
-  const rows=T.map((sn,i)=>({sn,p:P[i]})).reverse().map(({sn,p})=>`<tr><td style="white-space:nowrap">${esc(new Date(sn.t).toLocaleDateString('en-GB',{day:'numeric',month:'short'}))}</td><td class="n ${p.b>=0?'up':'dn'}">${pct(p.b)}</td><td class="n ${p.s>=0?'up':'dn'}">${pct(p.s)}</td><td class="n">${pct(p.a)}</td><td class="n">${pct(p.spy)}</td></tr><tr><td colspan="5" class="muted" style="font-size:12.5px;border-bottom:1px solid var(--line)">Buys: ${esc(sn.buys.map(x=>x.s).join(', '))} · Sells: ${esc(sn.sells.map(x=>x.s).join(', ')||'none')}</td></tr>`).join('');
+  const rows=T.map((sn,i)=>({sn,p:P[i]})).reverse().map(({sn,p})=>`<tr><td style="white-space:nowrap">${esc(new Date(sn.t).toLocaleDateString('en-GB',{day:'numeric',month:'short'}))}</td><td class="n ${p.b>=0?'up':'dn'}">${pct(p.b)}</td><td class="n ${p.s>=0?'up':'dn'}">${pct(p.s)}</td><td class="n">${pct(p.a)}</td><td class="n">${pct(p.spy)}</td></tr><tr><td colspan="5" class="muted" style="font-size:12.5px;border-bottom:1px solid var(--line)">${sn.ab?`${sn.ab.length} Buys (${p.ab!=null?pct(p.ab):'—'}) · ${sn.ah.length} Holds (${p.ah!=null?pct(p.ah):'—'}) · ${sn.as.length} Sells (${p.as!=null?pct(p.as):'—'}) · `:''}Top buys: ${esc(sn.buys.map(x=>x.s).join(', '))} · Top sells: ${esc(sn.sells.map(x=>x.s).join(', ')||'none')}</td></tr>`).join('');
   el.innerHTML=`<div class="stack-g">${intro}${paperHTML()}${proHTML()}
   <div class="card"><h3>Average return since each snapshot</h3><p class="verdict">${esc(verdict)}</p>${bars}${early}</div>
   <div class="card"><h3>Snapshots</h3><div class="scroll"><table><thead><tr><th>Saved</th><th style="text-align:right">Buys</th><th style="text-align:right">Sells</th><th style="text-align:right">Analysts</th><th style="text-align:right">S&amp;P 500</th></tr></thead><tbody>${rows}</tbody></table></div><p class="note">Price change since each snapshot, equal-weighted, before dividends. Snapshots under a day old aren’t counted in the averages.</p></div>
@@ -1111,7 +1114,7 @@ setInterval(()=>{if(live()&&!document.hidden)refreshQuotes()},30000);
 setInterval(()=>{if(live()&&!document.hidden)fullRefresh()},6e5);
 setInterval(refreshRanks,18e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!live())return;if(Date.now()-lastFull>6e5)fullRefresh();else refreshQuotes()});
-const APPV=43;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
+const APPV=44;async function checkVersion(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/Version (\d+)\./);
   if(m&&+m[1]>APPV){let last=0;try{last=+sessionStorage.getItem('ss.reload')||0}catch(e){}if(Date.now()-last<6e4)return;try{sessionStorage.setItem('ss.reload',Date.now())}catch(e){}
     if('caches' in window){try{const c=await caches.open('signal-v1'),base=location.origin+location.pathname.replace(/index\.html$/,'');await c.put(new Request(base+'index.html'),new Response(t,{headers:{'content-type':'text/html'}}));const sc=await fetch('score.js?v='+Date.now(),{cache:'no-store'});if(sc.ok)await c.put(new Request(base+'score.js'),sc)}catch(e){}}
     location.reload()}}catch(e){}}

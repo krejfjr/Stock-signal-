@@ -183,11 +183,14 @@ async function push(title,body,{tags='chart_with_upwards_trend',prio=3}={}){
 
   // weekly snapshot for the track record
   const T=read('track.json',[]),last=T[T.length-1];
-  if(spy&&buys.length&&(!last||NOW-last.t>=WEEK-6*36e5)){
+  // weekly; also straight away if the last snapshot is from before every Buy, Hold and Sell was recorded
+  if(spy&&buys.length&&(!last||!last.ab||NOW-last.t>=WEEK-6*36e5)){
     const pick=xs=>xs.slice(0,10).map(([s])=>({s,c:px(s)}));
     const anS=d=>{const r=d.rec,t=r?r.sb+r.b+r.h+r.s+r.ss:0;return t>=5?(2*r.sb+r.b-r.s-2*r.ss)/t:null};
     const an=Object.entries(stocks).filter(([s,d])=>anS(d)!==null).sort((a,b)=>anS(b[1])-anS(a[1]));
-    T.push({t:NOW,buys:pick(buys),sells:pick(sells),an:pick(an),all:Object.keys(stocks).map(s=>({s,c:px(s)})),spy});
+    // every ranked stock by verdict, with its closing price and score at the time
+    const holds=ok.filter(([s,d])=>d.sc.v==='Hold'),every=xs=>xs.map(([s,d])=>({s,c:px(s),sc:+d.sc.s.toFixed(2)}));
+    T.push({t:NOW,d:TODAY,buys:pick(buys),sells:pick(sells),an:pick(an),ab:every(buys),ah:every(holds),as:every(sells),all:Object.keys(stocks).map(s=>({s,c:px(s)})),spy});
     write('track.json',T);console.log('Saved weekly snapshot.')}
 
   // phone alerts (ntfy) for the tickers in ALERT_TICKERS; state is stored as hashes so the public repo doesn't reveal them
