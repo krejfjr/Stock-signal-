@@ -460,7 +460,7 @@ body.coachon #v-coach{position:fixed;left:0;right:0;top:var(--hdr,64px);bottom:c
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 53. <a href="#welcome">About Tenscore</a></footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 54. <a href="#welcome">About Tenscore</a></footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <div id="tv" role="dialog" aria-modal="true" aria-label="Pro chart" hidden><div class="tvh"><b id="tvt"></b><span class="muted" id="tvs"></span><button class="x" id="tvClose" aria-label="Close chart">✕</button></div><div id="tvBox"></div><p class="tvf">Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a></p></div>
 <script src="config.js"></script>
@@ -1360,7 +1360,7 @@ async function coNews(q){if(!live())return '';const wk=new Date(Date.now()-7*864
   const t=got.filter(Boolean).join('\n');return t?'\nRECENT NEWS HEADLINES (Finnhub, last 7 days):\n'+t:''}
 async function coAsk(q){q=(q||'').trim();if(!q||CO.busy||!sb)return;CO.msgs.push({role:'user',content:q});CO.busy=true;CO.srch=CO.web||/\b(news|today|this week|yesterday|latest|recent|recently|why (?:is|did|has|are)|what happened|announce|announced|earnings|results|guidance|rumou?r|deal|merger|acquisition|lawsuit|ceo|fed|interest rates?|inflation|tariff|election|forecast|outlook|price target|upgrade|downgrade|search|google|web|online|happening)\b/i.test(q);coMsgs();const inp=$('#coIn');if(inp)inp.value='';coMeta();
   try{const {data}=await sb.auth.getSession();const tok=data&&data.session&&data.session.access_token;if(!tok)throw new Error('Log in again to use the coach.');
-    const r=await fetch(CFG.supabaseUrl+'/functions/v1/coach',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok,apikey:CFG.supabaseKey},body:JSON.stringify({messages:CO.msgs.slice(-10).map(m=>({role:m.role,content:m.content})),context:coachContext()+(await coNews(q)),web:CO.web?true:undefined})});
+    const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),60000);let r;try{r=await fetch(CFG.supabaseUrl+'/functions/v1/coach',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok,apikey:CFG.supabaseKey},body:JSON.stringify({messages:CO.msgs.slice(-10).map(m=>({role:m.role,content:m.content})),context:coachContext()+(await coNews(q)),web:CO.web?true:undefined})})}catch(x){throw new Error(x&&x.name==='AbortError'?'The coach took too long to answer. Please try again.':'Couldn’t reach the coach. Check your connection and try again.')}finally{clearTimeout(tm)}
     const j=await r.json().catch(()=>({}));
     if(r.status===503&&j.error==='not_configured'){CO.off=true;CO.msgs.pop();CO.busy=false;renderCoach();return}
     if(j.left!=null)CO.left=j.left;
