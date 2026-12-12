@@ -305,7 +305,7 @@ h2{font-weight:700;letter-spacing:-.03em}h3{font-weight:650;letter-spacing:-.015
 .log li,details{border-color:var(--line)}
 /* header: glass on desktop, solid tint on phones (a filter there would trap the fixed tab bar) */
 .appbar{background:light-dark(rgba(238,242,248,.62),rgba(5,7,12,.55));border-bottom:.5px solid var(--line)}
-@media(max-width:820px){.appbar{background:light-dark(rgba(238,242,248,.92),rgba(5,7,12,.9));border-bottom:.5px solid var(--line)}}
+@media(max-width:820px){.appbar{background:transparent;border-bottom:.5px solid var(--line)}.appbar::before{content:"";position:absolute;inset:0;z-index:-1;background:light-dark(rgba(238,242,248,.72),rgba(5,7,12,.7));-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8)}}
 /* floating capsule tab bar */
 @media(max-width:820px){
  .nav{left:14px;right:14px;bottom:calc(10px + env(safe-area-inset-bottom));border-radius:999px;padding:5px;background:var(--glass2);-webkit-backdrop-filter:blur(30px) saturate(2);backdrop-filter:blur(30px) saturate(2);border:.5px solid var(--gline);box-shadow:inset 0 1px 0 var(--ghi),0 12px 36px -10px light-dark(rgba(31,58,110,.3),rgba(0,0,0,.8))}
@@ -340,6 +340,10 @@ input[type=text],input[type=number],input[type=search],input[type=password],inpu
 #tvBox{flex:1;min-height:0}
 .tvf{margin:0;padding:4px 16px 6px;font-size:11px;color:var(--mut);text-align:right}
 body.tvon{overflow:hidden}body.tvon .nav{display:none}
+
+/* tidy: one-line reasons, single-row tab tracks */
+.rows .why{display:none} /* reasons live on the stock page; lists stay to one name line */
+.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:none;padding:0 13px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -422,7 +426,7 @@ body.tvon{overflow:hidden}body.tvon .nav{display:none}
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 48. <a href="#welcome">About Tenscore</a></footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 49. <a href="#welcome">About Tenscore</a></footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <div id="tv" role="dialog" aria-modal="true" aria-label="Pro chart" hidden><div class="tvh"><b id="tvt"></b><span class="muted" id="tvs"></span><button class="x" id="tvClose" aria-label="Close chart">✕</button></div><div id="tvBox"></div><p class="tvf">Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a></p></div>
 <script src="config.js"></script>
@@ -574,7 +578,6 @@ function renderDetail(){
   <section><div class="pxh"><div class="tabs" id="pxr" style="margin:0">${Object.keys(PRANGES).map(k=>`<button data-px="${k}" aria-pressed="${S.pr.range===k}">${k}</button>`).join('')}</div><div class="tabs" id="pxm" style="margin:0"><button data-pm="line" aria-pressed="${S.pr.mode==='line'}" aria-label="Line chart">Line</button><button data-pm="candle" aria-pressed="${S.pr.mode==='candle'}" aria-label="Candle chart">Candles</button></div></div>
   <div id="pxinfo"></div><div class="fig" style="min-height:280px"><svg id="pxchart" role="img" aria-label="Share price chart"></svg></div><p class="note" id="pxnote"></p><button class="tvbtn" data-tv="${esc(sym)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/><path d="m3 7 6-3 6 5 6-4" opacity=".6"/></svg>Open Pro chart</button></section>
   ${groups.map(([g,xs])=>`<div class="grp">${g}</div><div class="grid">${xs.map(([k,a,b])=>`<div><span>${a} ${ib(k)}</span><b>${esc(b)}</b></div>`).join('')}</div>`).join('')}
-  <p class="note">Figures are TTM ${ib('ttm')} where they come from company reports.</p>
   <section class="blk"><h3>P/E over time ${ib('hist')}</h3><div class="tabs" id="ctabs">${[['pe','P/E'],['eps','EPS'],['margin','Net margin']].map(([k,l])=>`<button data-c="${k}" aria-pressed="${S.chart===k}">${l}</button>`).join('')}</div><div class="fig" id="fig"><svg id="chart" role="img" aria-label="History chart"></svg></div><p class="note" id="cnote"></p></section>
   <section class="blk"><h3>Industry comparison ${ib('peers')}</h3><div id="peers"></div></section>
   ${shareHTML(sym,d)}
@@ -604,7 +607,7 @@ function updateLive(){pxTick();
   {const a=$('#sarc');a.style.strokeDasharray=(sc&&sc.s!=null?sc.s*10:0)+' 100';a.parentNode.parentNode.className='sring v-'+(v||'n')}
   $('#scats').innerHTML=sc?catScores(sc).map(([c,x,w])=>`<div class="ct"><span>${c} <em>${Math.round(w*100)}%</em></span><i><b style="width:${x!=null?x*10:0}%;background:${x==null?'var(--mut)':x>=6.5?'var(--buy)':x<=3.5?'var(--sell)':'var(--ice)'}"></b></i><strong>${x!=null?f(x,1):'—'}</strong></div>`).join(''):'';
   const hv=$('#hv');hv.textContent=v||'Not enough data';hv.className='badge b-'+(v||'n');
-  $('#scn').textContent=sc&&sc.n?(sc.warn?'\u26a0\ufe0f '+sc.warn+' ':'')+'Based on '+sc.n+' of '+sc.N+' indicators'+(sc.cov<1?', so the score is pulled towards 5':'')+'.'+(sc.smoothed?' Averaged over the last 3 days (today alone: '+f(sc.today,1)+').':''):'';
+  $('#scn').textContent=sc&&sc.n?(sc.warn?'\u26a0\ufe0f '+sc.warn+' ':'')+(sc.cov<1?'Only '+sc.n+' of '+sc.N+' indicators available.':''):'';
   let last='';
   $('#sct').innerHTML=sc?CATS.map(([cat])=>{const xs=sc.it.filter(x=>x.cat===cat);if(!xs.length)return'';return `<tr><td class="cat" colspan="4">${cat}</td></tr>`+xs.map(x=>`<tr><td>${esc(x.l)} ${ib(x.k)}</td><td class="n">${esc(x.v)}</td><td>${esc(x.w)}</td><td class="n ${x.p>0?'up':x.p<0?'dn':''}">${x.p>0?'+':''}${x.p}</td></tr>`).join('')}).join(''):'';
 }
@@ -618,10 +621,10 @@ function renderExtras(){
     const r=m.pe>0&&P.pe>0?m.pe/P.pe:null;
     pe.innerHTML=`<p style="margin:0 0 8px">${r?(r<0.9?'Cheaper':r>1.1?'More expensive':'Priced in line')+' than its competitors on P/E: '+esc(f(m.pe))+' vs a median of '+esc(f(P.pe))+'.':'Not enough data to compare P/E.'}</p>
     <div class="scroll"><table><thead><tr><th>Ticker</th><th style="text-align:right">P/E</th><th style="text-align:right">P/FCF</th><th style="text-align:right">Margin</th><th style="text-align:right">ROE</th></tr></thead><tbody>
-    ${row('me',S.sel,f(m.pe),f(m.pfcf),pc(m.margin),pc(m.roe))}${P.rows.map(x=>row('',x.s,f(x.pe),f(x.pfcf),pc(x.margin),pc(x.roe),!S.list.includes(x.s))).join('')}${row('medr','Median',f(P.pe),f(P.pfcf),pc(P.margin),pc(P.roe))}</tbody></table></div><p class="note">Tap a ticker with + to add it to your watchlist.</p>`}
+    ${row('me',S.sel,f(m.pe),f(m.pfcf),pc(m.margin),pc(m.roe))}${P.rows.map(x=>row('',x.s,f(x.pe),f(x.pfcf),pc(x.margin),pc(x.roe),!S.list.includes(x.s))).join('')}${row('medr','Median',f(P.pe),f(P.pfcf),pc(P.margin),pc(P.roe))}</tbody></table></div>`}
   if(!d.ern)ea.innerHTML=wait;else{const n=d.ern.next,days=n?Math.ceil((new Date(n.date)-new Date(ymd(new Date())))/864e5):null;
     ea.innerHTML=(n?`<div class="next"><span class="muted">Next report</span><span class="big">${esc(new Date(n.date).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}))}</span><span>${days===0?'today':'in '+days+' day'+(days===1?'':'s')}${n.hour==='bmo'?', before the market opens':n.hour==='amc'?', after the market closes':''}${n.epsEstimate!=null?' · EPS estimate $'+esc(f(n.epsEstimate,2)):''}</span></div>`:'<p class="muted">No report date announced in the next five months.</p>')
-    +(d.ern.past.length?`<div class="chips">${d.ern.past.map(x=>{const b=num(x.actual)!==null&&num(x.estimate)!==null?x.actual>=x.estimate:null;return `<div class="chip ${b===true?'beat':b===false?'miss':''}"><span class="muted">${esc(x.period||'')}</span><b class="${b?'up':b===false?'dn':''}">${b===true?'Beat':b===false?'Missed':'—'}</b>$${esc(f(x.actual,2))} vs $${esc(f(x.estimate,2))}</div>`}).join('')}</div><p class="note">Actual EPS vs analysts’ estimate for the last four quarters.</p>`:'')}
+    +(d.ern.past.length?`<div class="chips">${d.ern.past.map(x=>{const b=num(x.actual)!==null&&num(x.estimate)!==null?x.actual>=x.estimate:null;return `<div class="chip ${b===true?'beat':b===false?'miss':''}"><span class="muted">${esc(x.period||'')}</span><b class="${b?'up':b===false?'dn':''}">${b===true?'Beat':b===false?'Missed':'—'}</b>$${esc(f(x.actual,2))} vs $${esc(f(x.estimate,2))}</div>`}).join('')}</div>`:'')}
   if(!d.news)nw.innerHTML=wait;else nw.innerHTML=d.news.length?`<ul class="news">${d.news.map(x=>`<li><a href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer">${esc(x.headline)}</a><div class="muted">${esc(x.source||'')} · ${esc(ago(x.datetime))}</div></li>`).join('')}</ul>`:'<p class="muted">No news in the last week.</p>';
 }
 let ro;
@@ -760,7 +763,7 @@ function ranked0(){const syms=[...new Set([...uniSyms(),...S.list,...S.port.map(
   const rows=syms.map(s=>({s,sc:S.data[s]&&S.data[s].q&&S.data[s].q.c?score(s):null})).filter(r=>r.sc&&r.sc.s!=null&&r.sc.n>=r.sc.N*0.5);
   return{buys:rows.filter(r=>r.sc.v==='Buy').sort((a,b)=>b.sc.s-a.sc.s).slice(0,10),sells:rows.filter(r=>r.sc.v==='Sell').sort((a,b)=>a.sc.s-b.sc.s).slice(0,10),n:rows.length}}
 function portCard(ps){
-  if(!S.port.length)return `<div class="card"><div class="head"><div><h3>Mirror your real investments</h3><p class="muted" style="margin:0">Add what you own to see its value, your profit or loss, and when to buy, hold or sell.</p></div><a href="#port"><button class="pri" tabindex="-1">Add holdings</button></a></div></div>`;
+  if(!S.port.length)return `<div class="card"><div class="head"><div><h3>Mirror your real investments</h3></div><a href="#port"><button class="pri" tabindex="-1">Add holdings</button></a></div></div>`;
   return `<a href="#port" class="card" style="display:block;text-decoration:none;color:inherit"><div class="head"><span class="muted">Your portfolio</span><span class="muted">View ›</span></div><div class="pv">${pm(ps.val)}</div><div class="kv"><div><span>Total</span><b class="${ps.pl>=0?'up':'dn'}">${psg(ps.pl)} (${pct(ps.plp)})</b></div><div><span>Today</span><b class="${ps.day>=0?'up':'dn'}">${psg(ps.day)}</b></div><div><span>Score</span><b>${ps.score!=null?f(ps.score,1)+' / 10':'—'}</b></div></div></a>`}
 function changesHTML(){if(!live()||!S.mk||!Array.isArray(S.mk.changes))return '';const C=S.mk.changes.filter(c=>S.data[c.s]);
   const when=new Date(S.mk.t).toLocaleDateString('en-GB',{weekday:'long'});
@@ -778,7 +781,7 @@ function sectorsHTML(){const X=S.sec;if(!X||!X.list||!X.list.length)return '';
     <span class="${x.dp>=0?'up':'dn'}" style="text-align:right;font-variant-numeric:tabular-nums">${x.dp>=0?'+':''}${f(x.dp,2)}%</span><span class="muted" aria-hidden="true">›</span></a></li>`;
   const top=L.filter(x=>x.dp>0).slice(0,3).map(x=>SECSHORT[x.n]||x.n);
   return `<div class="card"><div class="head"><h3>Sectors today ${ib('sectors')}</h3><span class="pill">${esc(when)}</span></div>
-  <p class="muted" style="margin:0 0 6px;font-size:13px">Tap a sector to see its companies.</p>${top.length?`<p style="margin:0 0 8px">Biggest risers: <b>${esc(top.join(', '))}</b></p>`:`<p style="margin:0 0 8px">No sector is up so far today.</p>`}
+  
   <ul style="list-style:none;margin:0;padding:0">${L.map(row).join('')}</ul></div>`}
 
 // ---------- London shares: price only ----------
@@ -821,10 +824,10 @@ function renderSector(){const el=$('#v-sector');if(!el)return;const n=S.secSel,L
   el.innerHTML=`<div class="stack-g"><div class="row"><a class="btn" href="#home" style="text-decoration:none">‹ Back</a></div>
   <div class="card"><div class="head"><h3 style="font-size:24px">${esc(SECSHORT[n]||n)}</h3>${etf&&num(etf.dp)!==null?`<span class="pill ${etf.dp>=0?'up':'dn'}">${etf.dp>=0?'+':''}${f(etf.dp,2)}% today</span>`:''}</div>
   <p class="muted" style="margin:0">${L.length} companies · average score ${avg!=null?f(avg,1):'—'} · ${nb} Buy · ${ns} Sell</p></div>
-  <div class="card"><div class="tabs" id="secsort" role="group" aria-label="Sort companies">${tab('hi','Highest score')}${tab('lo','Lowest score')}${tab('up','Top gainers')}${tab('dn','Top losers')}</div>
-  ${(S.secSort==='up'||S.secSort==='dn')&&live<L.length?`<p class="muted" style="margin:8px 0 0;font-size:13px">Live prices loaded for ${live} of ${L.length}; they’re listed first. The rest load over the next few minutes; until then they show the last trading day’s change in grey, below.</p>`:''}
+  <div class="card"><div class="tabs" id="secsort" role="group" aria-label="Sort companies">${tab('hi','Top score')}${tab('lo','Low score')}${tab('up','Gainers')}${tab('dn','Losers')}</div>
+  ${(S.secSort==='up'||S.secSort==='dn')&&live<L.length?``:''}
   ${L.length?`<ul class="rows">${L.map((x,i)=>rankRow(x.s,i,x.sc==null||x.sc>=5)).join('')}</ul>`:'<div class="empty">No companies in this sector yet.</div>'}</div>
-  <p class="muted">Sector from the official S&amp;P list where available (GICS), otherwise grouped from the company’s industry.</p></div>`}
+  </div>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-secsort]');if(!b)return;S.secSort=b.dataset.secsort;store.set('ss.secsort',S.secSort);renderSector();refreshQuotes()});
 
 function renderHome(){
@@ -835,8 +838,8 @@ function renderHome(){
   ${sectorsHTML()}
   ${changesHTML()}
   <div class="two">
-    <div class="card"><div class="head"><h3>Top buys ${ib('rank')}</h3><span class="pill">Highest scores</span></div>${r.buys.length?`<ul class="rows">${r.buys.map((x,i)=>rankRow(x.s,i,true)).join('')}</ul>`:empty(false)}</div>
-    <div class="card"><div class="head"><h3>Top sells</h3><span class="pill">Lowest scores</span></div>${r.sells.length?`<ul class="rows">${r.sells.map((x,i)=>rankRow(x.s,i,false)).join('')}</ul>`:empty(true)}</div>
+    <div class="card"><div class="head"><h3>Top buys ${ib('rank')}</h3></div>${r.buys.length?`<ul class="rows">${r.buys.map((x,i)=>rankRow(x.s,i,true)).join('')}</ul>`:empty(false)}</div>
+    <div class="card"><div class="head"><h3>Top sells</h3></div>${r.sells.length?`<ul class="rows">${r.sells.map((x,i)=>rankRow(x.s,i,false)).join('')}</ul>`:empty(true)}</div>
   </div>
   <div class="muted">${live()&&S.mk?`Ranking ${uniSyms().length} companies (S&P 500, S&P 400 mid-caps and big foreign companies listed in the US) from the daily run (${esc(runTime())}), updated with live prices. Scores are averaged over the last 3 days. Tap any stock for its full analysis.`:live()?(done<tot?`Scanning the market: ${done} of ${tot} large US companies scored. Rankings fill in as it goes.<div class="prog"><i style="width:${done/tot*100}%"></i></div>`:`Ranking ${r.n} large US companies, rescored every 6 hours. Tap any stock for its full analysis.`):'Sample mode ranks only the 5 sample stocks. Tap ⚙, log in (or create a free account), then add your Finnhub key to rank about 1,000 companies.'}</div></div>`;
 }
@@ -947,8 +950,8 @@ function renderPort(){
     <div><label for="pf-n">Shares</label><input type="number" id="pf-n" step="any" min="0" inputmode="decimal" value="${e?esc(e.sh):''}"></div>
     <div><label for="pf-p">Average price paid ($, or pence for London)</label><input type="number" id="pf-p" step="any" min="0" inputmode="decimal" value="${e?esc(e.px):''}"></div>
     <div class="full row"><button class="pri" type="submit">${e?'Save':'Add'}</button>${e?'<button type="button" id="pf-cancel">Cancel</button>':''}</div></form>
-    <p class="note" id="pf-msg">Copy the shares and average price from the position in Trading 212. Fractions of shares are fine. US prices are in dollars; for a London share (ticker ending .L, e.g. VOD.L) enter the price in pence, as Trading 212 shows it.</p></div>`;
-  if(!S.port.length){el.innerHTML=`<div class="stack-g"><div class="card"><h2>Mirror your real portfolio</h2><p class="muted" style="margin:8px 0 0">Add the stocks you own. You’ll see what they’re worth now, your profit or loss, and whether each looks like a buy, hold or sell.</p></div>${form}</div>`;return}
+    <p class="note" id="pf-msg">London shares (e.g. VOD.L): price in pence.</p></div>`;
+  if(!S.port.length){el.innerHTML=`<div class="stack-g"><div class="card"><h2>Your portfolio</h2></div>${form}</div>`;return}
   const rows=ps.rows.slice().sort((a,b)=>(b.v||0)-(a.v||0));
   const segs=rows.filter(r=>r.w>0).map((r,i)=>`<i style="width:${r.w}%;background:${COLS[i%COLS.length]}" title="${esc(r.s)}"></i>`).join('');
   const leg=rows.filter(r=>r.w>0).map((r,i)=>`<span><i style="background:${COLS[i%COLS.length]}"></i>${esc(r.s)} ${f(r.w,0)}%</span>`).join('');
@@ -962,7 +965,7 @@ function renderPort(){
     <div class="top muted" style="margin-top:2px"><span>${esc(+r.sh.toFixed(6))} shares · paid ${money(r.s,r.px)} · now ${money(r.s,r.c)}</span><span class="${r.pl>=0?'up':'dn'}">${r.pl!=null?psg(r.pl)+' ('+pct(r.plp)+')':''}</span></div>
     <div class="act"><span class="chipA ${ad.c}">${esc(ad.a)}</span><span class="muted">${esc(ad.w)}</span></div>${ad.lv?`<div class="lv">${esc(ad.lv)}</div>`:''}
     <div class="row" style="margin-top:8px;gap:6px"><button class="x" style="width:auto;padding:0 12px;border-radius:8px" data-edit="${r.i}">Edit</button><button class="x" style="width:auto;padding:0 12px;border-radius:8px" data-del="${r.i}">Remove</button></div></div>`}).join('')}
-  <p class="note">Fair values come from each stock’s DCF settings; open a stock to adjust them. Actions are rules of thumb, not advice.${S.cur==='GBP'&&S.fx?` Values in pounds at today’s rate ($1 = £${f(S.fx,4)}); share prices stay in dollars.`:''}</p></div>
+  ${S.cur==='GBP'&&S.fx?`<p class="note">In pounds at $1 = £${f(S.fx,4)}.</p>`:''}</div>
   ${sugHTML(ps)}
   ${form}</div>`;;
   drawPort()
@@ -999,7 +1002,7 @@ function shareHTML(sym,d){
   <p style="margin:0 0 10px">${esc(nm)} makes <b>${f(me.r/R*100,1)}%</b> of the yearly revenue of the ${peers.length} “${esc(grp)}” companies the app tracks, ranking <b>#${rank}</b>. It’s ${f(me.c/C*100,1)}% of their combined market value.</p>
   <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center"><svg viewBox="0 0 180 180" width="180" height="180" role="img" aria-label="Share of industry revenue">${arcs}<text x="90" y="86" text-anchor="middle" font-size="20" font-weight="700" fill="var(--ink)">${f(me.r/R*100,0)}%</text><text x="90" y="104" text-anchor="middle" font-size="11" fill="var(--mut)">${esc(sym)}</text></svg>
   <ul class="log" style="flex:1;min-width:200px;margin:0">${leg}</ul></div>
-  <p class="note">Industry total revenue about $${f(R/1e3,0)} billion a year. Only companies listed in the US are included.</p></section>`}
+  </section>`}
 
 // ---------- portfolio suggestions ----------
 const IDX0=new Set(['SPY','VOO','IVV','SPLG','VUSA','VUAG','CSPX','IUSA','SXR8','SPXP','SPXL','SPX5']);
@@ -1076,12 +1079,12 @@ function perf(sn){const r=a=>{const xs=(a||[]).map(x=>{const d=S.data[x.s];retur
 function renderTrack(){renderTrack0();drawPaper();drawPro()}
 function renderTrack0(){
   const el=$('#v-track');const T=S.track,days=T.length?(Date.now()-T[0].t)/864e5:0,l=T[T.length-1];
-  const intro=`<div class="card"><h2>Does the score work?</h2><p class="muted" style="margin:8px 0 0">Every week the app records the real closing price of every Buy, Hold and Sell (about 1,000 stocks), the top 10 of each, analysts’ 10 favourite stocks and the S&P 500, then tracks how each group has done since. If the score is any good, Buys should finish top, Holds in the middle and Sells bottom. ${ib('track')}</p></div>`;
+  const intro=`<div class="card"><h2>Does the score work?</h2><p class="muted" style="margin:6px 0 0">Every Buy, Hold and Sell, tracked weekly at real prices. ${ib('track')}</p></div>`;
   if(!live()){el.innerHTML=`<div class="stack-g">${intro}<div class="card empty">Tracking needs live data. Tap ⚙, log in, then add your Finnhub key.</div></div>`;return}
   const done=UNI.filter(u=>fresh(u[0])).length,recent=l&&Date.now()-l.t<864e5,canSnap=ranked().n>=60&&!recent;
   const setup=`<div class="card"><h3>Turn on the daily run</h3><p class="muted" style="margin:0 0 8px">Right now snapshots and practice trades only happen while this app is open. A free GitHub job can do them every weekday at 7:30pm UK, even with your phone off:</p><ol class="muted" style="margin:0;padding-left:20px"><li>On github.com open your Stock-signal- repository, then Settings › Secrets and variables › Actions › New repository secret.</li><li>Name it FINNHUB_KEY, paste your key and save.</li><li>Open the Actions tab, choose “Daily market scan” and press Run workflow.</li></ol></div>`;
   const status=`<div class="card"><div class="head"><div><h3>${T.length?T.length+' snapshot'+(T.length===1?'':'s'):'No snapshots yet'}</h3><p class="muted" style="margin:0">${T.length?`Tracking since ${new Date(T[0].t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})} · next automatic snapshot ${Math.max(0,Math.ceil(7-(Date.now()-l.t)/864e5))===0?'when the next scan finishes':'in '+Math.ceil(7-(Date.now()-l.t)/864e5)+' days'}`:canSnap?'The first snapshot is saved automatically once the market scan finishes.':`Waiting for the market scan: ${done} of ${UNI.length} companies scored.`}</p></div><button id="snapNow" ${canSnap?'':'disabled'}>${recent?'Saved today':'Save a snapshot now'}</button></div><p class="note">Snapshots are saved on this device and only taken while the app is open, so open it at least once a week.</p></div>`;
-  const status2=S.srvTrack?`<div class="card"><h3>${T.length} weekly snapshot${T.length===1?'':'s'}</h3><p class="muted" style="margin:0">Saved automatically by the daily run every week. Last run ${esc(runTime())}.</p></div>`:status+(S.srv?'':setup);
+  const status2=S.srvTrack?`<div class="card"><h3>${T.length} weekly snapshot${T.length===1?'':'s'}</h3></div>`:status+(S.srv?'':setup);
   if(!T.length){el.innerHTML=`<div class="stack-g">${intro}${paperHTML()}${proHTML()}${status2}</div>`;return}
   const P=T.map(perf),ripe=T.map(sn=>Date.now()-sn.t>864e5),avg=k=>{const v=P.filter((p,i)=>ripe[i]).map(p=>p[k]).filter(x=>x!==null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
   const nIn=k=>{const x=l&&l[k];return x&&x.length?` (${x.length})`:''};
@@ -1099,7 +1102,7 @@ function renderTrack0(){
   const rows=T.map((sn,i)=>({sn,p:P[i]})).reverse().map(({sn,p})=>`<tr><td style="white-space:nowrap">${esc(new Date(sn.t).toLocaleDateString('en-GB',{day:'numeric',month:'short'}))}</td><td class="n ${p.b>=0?'up':'dn'}">${pct(p.b)}</td><td class="n ${p.s>=0?'up':'dn'}">${pct(p.s)}</td><td class="n">${pct(p.a)}</td><td class="n">${pct(p.spy)}</td></tr><tr><td colspan="5" class="muted" style="font-size:12.5px;border-bottom:1px solid var(--line)">${sn.ab?`${sn.ab.length} Buys (${p.ab!=null?pct(p.ab):'—'}) · ${sn.ah.length} Holds (${p.ah!=null?pct(p.ah):'—'}) · ${sn.as.length} Sells (${p.as!=null?pct(p.as):'—'}) · `:''}Top buys: ${esc(sn.buys.map(x=>x.s).join(', '))} · Top sells: ${esc(sn.sells.map(x=>x.s).join(', ')||'none')}</td></tr>`).join('');
   el.innerHTML=`<div class="stack-g">${intro}${paperHTML()}${proHTML()}
   <div class="card"><h3>Average return since each snapshot</h3><p class="verdict">${esc(verdict)}</p>${bars}${early}</div>
-  <div class="card"><h3>Snapshots</h3><div class="scroll"><table><thead><tr><th>Saved</th><th style="text-align:right">Buys</th><th style="text-align:right">Sells</th><th style="text-align:right">Analysts</th><th style="text-align:right">S&amp;P 500</th></tr></thead><tbody>${rows}</tbody></table></div><p class="note">Price change since each snapshot, equal-weighted, before dividends. Snapshots under a day old aren’t counted in the averages.</p></div>
+  <div class="card"><h3>Snapshots</h3><div class="scroll"><table><thead><tr><th>Saved</th><th style="text-align:right">Buys</th><th style="text-align:right">Sells</th><th style="text-align:right">Analysts</th><th style="text-align:right">S&amp;P 500</th></tr></thead><tbody>${rows}</tbody></table></div></div>
   ${status2}</div>`;
   if(S.spy===null)getSpy().then(v=>{if(v&&S.view==='track')renderTrack()});
 }
@@ -1130,7 +1133,7 @@ function paperHTML(){
   if(!live())return '';const P=S.paper;
   if(!P)return `<div class="card"><h3>Practice accounts ${ib('paper')}</h3><p class="muted" style="margin:0">Two pretend $1,000 accounts start automatically once the market scan finishes: one follows the score, one just holds the S&P 500.</p></div>`;
   const a=paperVal(P),b=S.spy?P.spySh*S.spy:null,ra=(a/1000-1)*100,rb=b!=null?(b/1000-1)*100:null,days=Math.max(0,Math.floor((Date.now()-P.t)/864e5));
-  const lead=rb==null?'':Math.abs(ra-rb)<0.05?'Neck and neck so far.':ra>rb?`The Signal account is ahead by ${f(ra-rb,1)} percentage points.`:`The S&P 500 account is ahead by ${f(rb-ra,1)} percentage points.`;
+  const lead=rb==null?'':Math.abs(ra-rb)<0.05?'Neck and neck so far.':ra>rb?`Signal is ahead by ${f(ra-rb,1)} points.`:`The S&P 500 is ahead by ${f(rb-ra,1)} points.`;
   const pos=Object.entries(P.pos).map(([s,h])=>{const px=pxOf(s)||h.last,v=h.sh*px,pl=(px*h.sh/h.cost-1)*100;return `<li data-open="${esc(s)}" style="cursor:pointer"><span><b>${esc(s)}</b> <span class="muted">${esc(f(h.sh,4))} sh</span></span><span>$${f(v,2)} <span class="${pl>=0?'up':'dn'}">${pct(pl)}</span></span></li>`}).join('')+(P.cash>=0.01?`<li><span class="muted">Cash</span><span>$${f(P.cash,2)}</span></li>`:'');
   const log=P.log.slice().reverse().slice(0,12).map(x=>`<li><span><b class="${x.k==='Buy'?'up':'dn'}">${x.k}</b> ${esc(x.s)} <span class="muted">${esc(f(x.sh,4))} at $${f(x.px,2)}</span></span><span class="muted">${esc(new Date(x.t).toLocaleDateString('en-GB',{day:'numeric',month:'short'}))}${x.pl!=null?` · <span class="${x.pl>=0?'up':'dn'}">${sgn$(x.pl)}</span>`:''}</span></li>`).join('');
   return `<div class="card"><div class="head"><h3>Practice accounts ${ib('paper')}</h3><span class="pill">Started ${esc(new Date(P.t).toLocaleDateString('en-GB',{day:'numeric',month:'short'}))} · day ${days}</span></div>
@@ -1140,13 +1143,13 @@ function paperHTML(){
   <div class="lg"><span><i style="background:var(--red)"></i>Signal</span><span><i style="background:var(--sl)"></i>S&amp;P 500</span><span><i style="background:var(--line)"></i>$1,000 start</span></div>
   <h3 style="font-size:15px;margin:18px 0 6px">Signal account day by day</h3><div id="cal-paper" class="cal"></div>
   <div class="two" style="margin-top:14px"><div><h3 style="font-size:15px">Signal holdings</h3><ul class="log">${pos||'<li class="muted">No holdings</li>'}</ul></div><div><h3 style="font-size:15px">Trades</h3><ul class="log">${log||'<li class="muted">No trades yet</li>'}</ul></div></div>
-  ${S.srvPaper?`<p class="note">Trades are made automatically by the daily run each weekday evening (last run ${esc(runTime())}). No trading fees are included.</p>`:`<div class="row" style="margin-top:12px"><button id="paperReset">Start again with $1,000</button></div><p class="note">Trades once a day at most, when the app is open and the scan is fresh. No fees included.</p>`}</div>`}
+  ${S.srvPaper?`<p class="note">Last run ${esc(runTime())}</p>`:`<div class="row" style="margin-top:12px"><button id="paperReset">Start again with $1,000</button></div><p class="note">Trades once a day at most, when the app is open and the scan is fresh. No fees included.</p>`}</div>`}
 function proHTML(){
   if(!live())return '';const P=S.pro;
   if(!P)return `<div class="card"><h3>Signal Pro ${ib('pro')}</h3><p class="muted" style="margin:0">Starts with $1,000 at the next 30-minute check while the US market is open (2:30–9pm UK).</p></div>`;
   const lt=P.lastT||P.t,L=P.hist.length?P.hist[P.hist.length-1]:null,val=s=>pxSince(s,lt)||P.pos[s].last,a=P.cash+Object.keys(P.pos).reduce((t,s)=>t+P.pos[s].sh*val(s),0),b=S.spy&&S.spyT>lt?P.spySh*S.spy:(L?L.b:S.spy?P.spySh*S.spy:null);
   const ra=(a/1000-1)*100,rb=b!=null?(b/1000-1)*100:null,days=Math.max(0,Math.floor((Date.now()-P.t)/864e5));
-  const lead=rb==null?'':Math.abs(ra-rb)<0.05?'Neck and neck so far.':ra>rb?`Signal Pro is ahead by ${f(ra-rb,1)} percentage points.`:`The S&P 500 is ahead by ${f(rb-ra,1)} percentage points.`;
+  const lead=rb==null?'':Math.abs(ra-rb)<0.05?'Neck and neck so far.':ra>rb?`Signal Pro is ahead by ${f(ra-rb,1)} points.`:`The S&P 500 is ahead by ${f(rb-ra,1)} points.`;
   const pos=Object.entries(P.pos).sort((x,y)=>y[1].sh*val(y[0])-x[1].sh*val(x[0])).map(([s,h])=>{const v=h.sh*val(s),pl=(v/h.cost-1)*100,w=a?v/a*100:0;return `<li data-open="${esc(s)}" style="cursor:pointer"><span><b>${esc(s)}</b> <span class="muted">${esc(f(w,0))}% · stop $${f(Math.max(h.px*0.92,(h.peak||h.px)*0.88),2)}</span></span><span>$${f(v,2)} <span class="${pl>=0?'up':'dn'}">${pct(pl)}</span></span></li>`}).join('')+(P.cash>=0.01?`<li><span class="muted">Cash</span><span>$${f(P.cash,2)}</span></li>`:'');
   const log=P.log.slice().reverse().slice(0,15).map(x=>`<li><span><b class="${x.k==='Buy'?'up':'dn'}">${x.k}</b> ${esc(x.s)} <span class="muted">at $${f(x.px,2)}${x.why?' · '+esc(x.why):''}</span></span><span class="muted">${esc(new Date(x.t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}${x.pl!=null?` · <span class="${x.pl>=0?'up':'dn'}">${sgn$(x.pl)}</span>`:''}</span></li>`).join('');
   return `<div class="card"><div class="head"><h3>Signal Pro ${ib('pro')}</h3><span class="pill">Started ${esc(new Date(P.t).toLocaleDateString('en-GB',{day:'numeric',month:'short'}))} · day ${days}</span></div>
@@ -1156,7 +1159,7 @@ function proHTML(){
   <div class="lg"><span><i style="background:var(--red)"></i>Signal Pro</span><span><i style="background:var(--sl)"></i>S&amp;P 500</span><span><i style="background:var(--line)"></i>$1,000 start</span></div>
   <h3 style="font-size:15px;margin:18px 0 6px">Signal Pro day by day</h3><div id="cal-pro" class="cal"></div>
   <div class="two" style="margin-top:14px"><div><h3 style="font-size:15px">Holdings</h3><ul class="log">${pos||'<li class="muted">No holdings</li>'}</ul></div><div><h3 style="font-size:15px">Trades</h3><ul class="log">${log||'<li class="muted">No trades yet</li>'}</ul></div></div>
-  <p class="note">Checked every 30 minutes while the US market is open (last check ${esc(new Date(P.lastT||P.t).toLocaleString('en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit'}))}). No trading fees are included.</p></div>`}
+  <p class="note">Last check ${esc(new Date(P.lastT||P.t).toLocaleString('en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit'}))}</p></div>`}
 let proRO;
 function drawPro(){const s=$('#prochart');if(proRO)proRO.disconnect();if(!s||!S.pro)return;
   const draw=()=>{const W=s.clientWidth,H=s.clientHeight,P=S.pro,pts=[{t:P.t,a:1000,b:1000},...P.hist];{const lt=P.lastT||P.t;if(S.spy&&S.spyT>lt){const a=P.cash+Object.keys(P.pos).reduce((t,x)=>t+P.pos[x].sh*(pxSince(x,lt)||P.pos[x].last),0);pts.push({t:Date.now(),a,b:P.spySh*S.spy})}}
@@ -1202,8 +1205,8 @@ async function tdSeries(sym,r){const k=sym+'|'+r,c=pcache[k],P=PRANGES[r],intr=/
 function jobSeries(sym){const P=S.pf[sym];if(!P||!P.d)return[];return P.d.map((d,i)=>({t:d,c:P.c[i]})).filter(x=>x.c!=null).map(x=>({...x,o:x.c,h:x.c,l:x.c,vol:0}))}
 async function loadPx(){const sym=S.sel,r=S.pr.range,note=$('#pxnote');if(!$('#pxchart'))return;
   PX={sym,range:r,v:null,err:''};await loadPfile(sym).catch(()=>{});if(S.sel!==sym)return;
-  if(!S.tdKey){PX.v=jobSeries(sym);PX.basic=true;note.innerHTML='Add a free <a href="https://twelvedata.com/register">Twelve Data</a> key in ⚙ settings for full price history and candles. Until then the chart shows prices saved by the daily run.'}
-  else{note.textContent='Loading…';try{PX.v=await tdSeries(sym,r);note.textContent=/min/.test(PRANGES[r].i)?'Times are New York time. Live prices update the last point.':'Live prices update the last point.'}catch(e){PX.v=jobSeries(sym);PX.basic=true;note.textContent=e.message}}
+  if(!S.tdKey){PX.v=jobSeries(sym);PX.basic=true;note.textContent=''}
+  else{note.textContent='Loading…';try{PX.v=await tdSeries(sym,r);note.textContent=/min/.test(PRANGES[r].i)?'New York time':''}catch(e){PX.v=jobSeries(sym);PX.basic=true;note.textContent=e.message}}
   if(S.sel!==sym||S.pr.range!==r)return;pxTick(true);drawPx()}
 function pxTick(silent){const d=S.data[PX.sym];if(!PX.v||!PX.v.length||!d||!d.q||!d.q.c)return;const l=PX.v[PX.v.length-1],c=d.q.c;
   if(PX.basic){const today=new Date().toISOString().slice(0,10);if(l.t.slice(0,10)!==today)PX.v.push({t:today,o:c,h:c,l:c,c,vol:0});else{l.c=l.h=l.l=c}}
@@ -1293,7 +1296,7 @@ function coachContext(){const L=[],r1=v=>v==null||!isFinite(v)?'n/a':f(v,1),sc=s
   return L.join('\n')}
 function coMd(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').split(/\n{2,}/).map(p=>/^(\s*[-•*] )/m.test(p)?'<ul>'+p.split('\n').filter(Boolean).map(l=>'<li>'+l.replace(/^\s*[-•*]\s+/,'')+'</li>').join('')+'</ul>':'<p>'+p.replace(/\n/g,'<br>')+'</p>').join('')}
 function renderCoach(){const el=$('#v-coach');if(el.contains(document.activeElement)&&document.activeElement.id==='coIn'){coMsgs();return}
-  const head=`<div class="head"><div><h2>Coach</h2><p class="muted" style="margin:4px 0 0">Ask about your portfolio, a stock’s score or today’s market. Answers use your data in the app.</p></div></div>`;
+  const head=`<div class="head"><div><h2>Coach</h2></div></div>`;
   if(!acctOn()||!user){el.innerHTML=`<div class="card">${head}<p style="margin:14px 0">Log in or create a free account to use the coach.</p><button class="pri" id="acctGo">Log in or create account</button></div>`;return}
   if(CO.off){el.innerHTML=`<div class="card">${head}<p class="muted" style="margin:14px 0 0">The coach isn’t switched on yet. Check back soon.</p></div>`;return}
   const sug=[CO.focus?`Explain ${CO.focus}’s score`:null,'How is my portfolio doing?','Which of my holdings scores worst, and why?','What moved the market today?','Explain the five parts of the score'].filter(Boolean);
@@ -1534,7 +1537,7 @@ let sb=null,user=null,syncTimer=null,recovering=false,isAdmin=false;
 const acctOn=()=>!!(CFG.supabaseUrl&&CFG.supabaseKey);
 const acctMsg=t=>{const m=$('#acctMsg');if(m)m.textContent=t};
 function acctPrompt(){if(!acctOn()||user||store.get('ss.noacct',false))return '';
-  return `<div class="card"><div class="head"><div><h3>Keep your portfolio safe</h3><p class="muted" style="margin:0">Create a free account and your portfolio, watchlist and settings are saved online and sync to any device.</p></div><div class="row"><button class="pri" id="acctGo">Create account</button><button class="ghost" id="acctLater">Not now</button></div></div></div>`}
+  return `<div class="card"><div class="head"><div><h3>Save your portfolio</h3><p class="muted" style="margin:0">Free account, synced to every device.</p></div><div class="row"><button class="pri" id="acctGo">Create account</button><button class="ghost" id="acctLater">Not now</button></div></div></div>`}
 function loadSb(){return new Promise((res,rej)=>{if(window.supabase)return res();const el=document.createElement('script');el.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';el.onload=res;el.onerror=()=>rej(new Error('Couldn’t load the account service. Check your connection.'));document.head.appendChild(el)})}
 function localPack(){const d={};for(const k of SYNC){try{const v=localStorage.getItem(k);if(v!=null)d[k]=JSON.parse(v)}catch(e){}}return d}
 async function pushNow(){if(!sb||!user)return;const t=new Date().toISOString();
