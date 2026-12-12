@@ -30,6 +30,7 @@
 ## Main screens
 - Home: search, your portfolio summary, Sectors today, What changed since the last scan, Top 10 buys and Top 10 sells with a one-line reason each.
 - Stock page: price chart (1D to 5Y, line or candles), score ring, what the company does and its main source of income, key numbers (P/E, PEG, P/FCF, margins, ROE, debt, market cap, dividend), P/E history, competitors, "Who leads the industry" pie chart (share of revenue in its S&P sub-industry), earnings, news, analyst ratings and a DCF fair-value calculator.
+- Pro chart: the "Open Pro chart" button under each price chart opens a full-screen TradingView chart with candles, all timeframes, drawing tools (trend lines, Fibonacci, shapes, text), 100+ indicators (moving averages, RSI, MACD, Bollinger Bands, volume and more) and comparison with other symbols. Drawings aren't saved after the chart is closed.
 - Sectors: tap any of the 11 official GICS sectors to see every company in it, sortable by highest or lowest score, or today's biggest gainers or losers.
 - Watchlist: stocks you follow with their scores.
 - Portfolio: mirrors what you really own. Shows value, profit or loss, today's change, a value chart, a day-by-day calendar of gains and losses, an allocation bar, a per-holding action, three example plans to change the portfolio (higher, balanced and lower risk) and a sector pie chart.
