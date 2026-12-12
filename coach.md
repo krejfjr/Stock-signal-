@@ -34,7 +34,7 @@
 - Sectors: tap any of the 11 official GICS sectors to see every company in it, sortable by highest or lowest score, or today's biggest gainers or losers.
 - Watchlist: stocks you follow with their scores.
 - Portfolio: mirrors what you really own. Shows value, profit or loss, today's change, a value chart, a day-by-day calendar of gains and losses, an allocation bar, a per-holding action, three example plans to change the portfolio (higher, balanced and lower risk) and a sector pie chart.
-- Coach: this chat.
+- Coach: this chat. It sees the user's data in the app plus recent news headlines for the stocks involved, and it can search the web for news and recent events (the globe button forces a web search).
 - Record: the track record and the practice accounts.
 
 ## Portfolio actions (per holding)
