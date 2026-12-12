@@ -344,6 +344,28 @@ body.tvon{overflow:hidden}body.tvon .nav{display:none}
 /* tidy: one-line reasons, single-row tab tracks */
 .rows .why{display:none} /* reasons live on the stock page; lists stay to one name line */
 .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:none;padding:0 13px}
+
+/* coach: full-screen chat window */
+body.coachon{overflow:hidden}body.coachon footer{display:none}
+body.coachon #v-coach{position:fixed;left:0;right:0;top:var(--hdr,64px);bottom:calc(84px + env(safe-area-inset-bottom));z-index:5;padding:0 max(4vw,12px)}
+@media(min-width:821px){body.coachon #v-coach{bottom:16px;max-width:860px;margin:0 auto}}
+.co-wrap{height:100%;display:flex;flex-direction:column;padding-top:10px}
+.co-top{display:flex;align-items:center;gap:10px;padding:2px 4px 8px}.co-top h2{font-size:24px}.co-top #coFocus{flex:1}.co-top .pill .x{min-height:20px;width:20px;font-size:13px;color:inherit}
+.co-new{width:40px;min-height:40px;padding:0;display:grid;place-items:center;color:var(--ink)}
+.co-msgs{position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:10px;padding:6px 2px 14px;max-height:none;margin:0}
+.co-msgs:empty{display:flex}
+.co-m{max-width:86%;font-size:15.5px}
+.co-m.ai{background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(1.7);backdrop-filter:blur(24px) saturate(1.7);border:.5px solid var(--gline);box-shadow:inset 0 1px 0 var(--ghi),var(--sh)}
+.co-empty{margin:auto;text-align:center;display:grid;justify-items:center;gap:10px;padding:20px 0}
+.co-ico{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;background:var(--glass);border:.5px solid var(--gline);box-shadow:inset 0 1px 0 var(--ghi),var(--sh2);color:var(--ice)}
+.co-empty h3{margin:4px 0 6px;justify-content:center}
+.co-empty .co-sug{flex-direction:column;align-items:center;overflow:visible;margin:0}.co-empty .co-sug button{white-space:normal}
+.co-bottom{padding:8px 0 4px}
+.co-form{background:var(--glass2);-webkit-backdrop-filter:blur(28px) saturate(1.8);backdrop-filter:blur(28px) saturate(1.8);border:.5px solid var(--gline);border-radius:999px;padding:5px 5px 5px 16px;box-shadow:inset 0 1px 0 var(--ghi),var(--sh2);align-items:center}
+.co-form input[type=text]{background:transparent;border:0;box-shadow:none;min-height:40px;padding:0;font-size:16px}
+.co-form input:focus-visible{outline:none}
+.co-form button{width:40px;min-height:40px;display:grid;place-items:center}
+.co-left{margin:6px 0 0;text-align:center;font-size:11.5px;color:var(--mut)}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -426,7 +448,7 @@ body.tvon{overflow:hidden}body.tvon .nav{display:none}
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 49. <a href="#welcome">About Tenscore</a></footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 50. <a href="#welcome">About Tenscore</a></footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <div id="tv" role="dialog" aria-modal="true" aria-label="Pro chart" hidden><div class="tvh"><b id="tvt"></b><span class="muted" id="tvs"></span><button class="x" id="tvClose" aria-label="Close chart">✕</button></div><div id="tvBox"></div><p class="tvf">Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a></p></div>
 <script src="config.js"></script>
@@ -1268,7 +1290,7 @@ async function extrasFor(sym){if(isUK(sym))return;const d=S.data[sym];if(!live()
 function softRender(){const a=document.activeElement;if(a&&a.closest&&a.closest('#detail .calc')){updateLive();renderExtras();return}const y=scrollY;renderDetail();scrollTo(0,y)}
 
 // ---------- routing ----------
-function show(v){const changed=S.view!==v;S.view=v;if(v!=='stock')wsClose();if(changed&&live()&&v!=='stock')setTimeout(refreshQuotes,50);for(const x of ['welcome','home','watch','port','track','coach','admin','stock','sector'])$('#v-'+x).hidden=x!==v;document.body.classList.toggle('wel',v==='welcome');
+function show(v){const changed=S.view!==v;S.view=v;if(v!=='stock')wsClose();if(changed&&live()&&v!=='stock')setTimeout(refreshQuotes,50);for(const x of ['welcome','home','watch','port','track','coach','admin','stock','sector'])$('#v-'+x).hidden=x!==v;document.body.classList.toggle('wel',v==='welcome');if(v!=='coach')document.body.classList.remove('coachon');
   for(const a of document.querySelectorAll('.nav a'))if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   hideTip();if(v==='home')renderHome();else if(v==='watch')renderWatch();else if(v==='port')renderPort();else if(v==='track')renderTrack();else if(v==='admin')renderAdmin();else if(v==='welcome')renderWelcome();else if(v==='coach')renderCoach()}
 
@@ -1295,19 +1317,28 @@ function coachContext(){const L=[],r1=v=>v==null||!isFinite(v)?'n/a':f(v,1),sc=s
     if(x&&x.it)L.push('Score '+sc(fs)+'. Indicators: '+x.it.map(i=>`${i.cat}/${i.l}: ${i.v} (${i.w}, ${i.p>0?'+':''}${i.p})`).join('; '))}
   return L.join('\n')}
 function coMd(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').split(/\n{2,}/).map(p=>/^(\s*[-•*] )/m.test(p)?'<ul>'+p.split('\n').filter(Boolean).map(l=>'<li>'+l.replace(/^\s*[-•*]\s+/,'')+'</li>').join('')+'</ul>':'<p>'+p.replace(/\n/g,'<br>')+'</p>').join('')}
-function renderCoach(){const el=$('#v-coach');if(el.contains(document.activeElement)&&document.activeElement.id==='coIn'){coMsgs();return}
-  const head=`<div class="head"><div><h2>Coach</h2></div></div>`;
-  if(!acctOn()||!user){el.innerHTML=`<div class="card">${head}<p style="margin:14px 0">Log in or create a free account to use the coach.</p><button class="pri" id="acctGo">Log in or create account</button></div>`;return}
-  if(CO.off){el.innerHTML=`<div class="card">${head}<p class="muted" style="margin:14px 0 0">The coach isn’t switched on yet. Check back soon.</p></div>`;return}
-  const sug=[CO.focus?`Explain ${CO.focus}’s score`:null,'How is my portfolio doing?','Which of my holdings scores worst, and why?','What moved the market today?','Explain the five parts of the score'].filter(Boolean);
-  el.innerHTML=`<div class="card co-card">${head}${CO.focus?`<p class="pill" style="margin-top:10px">Looking at ${esc(CO.focus)} <button class="x" id="coUnfocus" aria-label="Stop focusing on ${esc(CO.focus)}" style="min-height:22px;width:22px;font-size:14px">×</button></p>`:''}
+function coSug(){return [CO.focus?`Explain ${CO.focus}’s score`:null,'How is my portfolio doing?','Which of my holdings scores worst, and why?','What moved the market today?','How does Signal Pro work?'].filter(Boolean)}
+function renderCoach(){const el=$('#v-coach');document.body.classList.remove('coachon');
+  if(!acctOn()||!user){el.innerHTML=`<div class="card"><h2>Coach</h2><p style="margin:14px 0">Log in or create a free account to use the coach.</p><button class="pri" id="acctGo">Log in or create account</button></div>`;return}
+  if(CO.off){el.innerHTML=`<div class="card"><h2>Coach</h2><p class="muted" style="margin:14px 0 0">The coach isn’t switched on yet. Check back soon.</p></div>`;return}
+  // full-screen chat: messages scroll in their own window, the composer stays docked at the bottom
+  document.body.classList.add('coachon');coHdr();
+  if($('#coWrap')){coMsgs();coMeta();return}
+  el.innerHTML=`<div class="co-wrap" id="coWrap"><div class="co-top"><h2>Coach</h2><span id="coFocus"></span><button class="ghost co-new" id="coClear" aria-label="New chat"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/></svg></button></div>
     <div id="coMsgs" class="co-msgs" aria-live="polite"></div>
-    <div class="co-sug">${sug.map(q=>`<button data-coq="${esc(q)}">${esc(q)}</button>`).join('')}</div>
-    <form id="coForm" class="co-form"><input type="text" id="coIn" placeholder="Ask anything…" maxlength="500" autocomplete="off" aria-label="Your question"><button class="pri" id="coSend" aria-label="Send">↑</button></form>
-    <p class="note" id="coLeft">${CO.left!=null?CO.left+' questions left today. ':''}Not financial advice. ${CO.msgs.length?'<a href="#" id="coClear">Clear chat</a>':''}</p></div>`;
-  coMsgs()}
-function coMsgs(){const m=$('#coMsgs');if(!m)return;m.innerHTML=CO.msgs.map(x=>`<div class="co-m ${x.role==='user'?'me':'ai'}">${x.role==='user'?esc(x.content):coMd(x.content)}</div>`).join('')+(CO.busy?'<div class="co-m ai typing"><i></i><i></i><i></i></div>':'');m.scrollTop=m.scrollHeight}
-async function coAsk(q){q=(q||'').trim();if(!q||CO.busy||!sb)return;CO.msgs.push({role:'user',content:q});CO.busy=true;coMsgs();const inp=$('#coIn');if(inp)inp.value='';
+    <div class="co-bottom"><form id="coForm" class="co-form"><input type="text" id="coIn" placeholder="Ask anything…" maxlength="500" autocomplete="off" enterkeyhint="send" aria-label="Your question"><button class="pri" id="coSend" aria-label="Send"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form><p class="co-left" id="coLeft"></p></div></div>`;
+  coMsgs();coMeta()}
+function coMeta(){const f=$('#coFocus');if(f)f.innerHTML=CO.focus?`<span class="pill">${esc(CO.focus)} <button class="x" id="coUnfocus" aria-label="Stop focusing on ${esc(CO.focus)}">×</button></span>`:'';
+  const l=$('#coLeft');if(l)l.textContent=(CO.left!=null?CO.left+' questions left today · ':'')+'Not financial advice';const c=$('#coClear');if(c)c.hidden=!CO.msgs.length}
+function coHdr(){const a=document.querySelector('.appbar');if(a)document.documentElement.style.setProperty('--hdr',a.offsetHeight+'px')}
+addEventListener('resize',()=>{if(document.body.classList.contains('coachon'))coHdr()});
+function coMsgs(){const m=$('#coMsgs');if(!m)return;
+  if(!CO.msgs.length&&!CO.busy){m.innerHTML=`<div class="co-empty"><div class="co-ico"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></div><h3>Ask about your stocks</h3><div class="co-sug">${coSug().map(q=>`<button data-coq="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>`;return}
+  m.innerHTML=CO.msgs.map(x=>`<div class="co-m ${x.role==='user'?'me':'ai'}">${x.role==='user'?esc(x.content):coMd(x.content)}</div>`).join('')+(CO.busy?'<div class="co-m ai typing"><i></i><i></i><i></i></div>':'');
+  requestAnimationFrame(()=>{const last=m.querySelector('.co-m.me:last-of-type');const ms=m.querySelectorAll('.co-m');const lm=ms[ms.length-1];
+    // after an answer, show the start of the answer (like a chat app), otherwise stick to the bottom
+    if(lm&&lm.classList.contains('ai')&&!lm.classList.contains('typing')&&lm.offsetHeight>m.clientHeight*0.6)m.scrollTop=lm.offsetTop-12;else m.scrollTop=m.scrollHeight})}
+async function coAsk(q){q=(q||'').trim();if(!q||CO.busy||!sb)return;CO.msgs.push({role:'user',content:q});CO.busy=true;coMsgs();const inp=$('#coIn');if(inp)inp.value='';coMeta();
   try{const {data}=await sb.auth.getSession();const tok=data&&data.session&&data.session.access_token;if(!tok)throw new Error('Log in again to use the coach.');
     const r=await fetch(CFG.supabaseUrl+'/functions/v1/coach',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok,apikey:CFG.supabaseKey},body:JSON.stringify({messages:CO.msgs.slice(-10),context:coachContext()})});
     const j=await r.json().catch(()=>({}));
@@ -1316,12 +1347,12 @@ async function coAsk(q){q=(q||'').trim();if(!q||CO.busy||!sb)return;CO.msgs.push
     if(!r.ok)throw new Error(j.error||('Error '+r.status));
     CO.msgs.push({role:'assistant',content:j.text||'(No answer)'})}
   catch(e){CO.msgs.push({role:'assistant',content:'⚠️ '+(e.message||'Something went wrong.')})}
-  CO.busy=false;coSave();if(S.view==='coach')renderCoach()}
+  CO.busy=false;coSave();if(S.view==='coach'){coMsgs();coMeta()}}
 document.addEventListener('submit',e=>{if(e.target.id!=='coForm')return;e.preventDefault();coAsk($('#coIn').value)});
 document.addEventListener('click',e=>{const q=e.target.closest('[data-coq]');if(q){coAsk(q.dataset.coq);return}
   const a=e.target.closest('[data-ask]');if(a){CO.focus=a.dataset.ask;location.hash='coach';return}
-  if(e.target.id==='coUnfocus'){CO.focus=null;renderCoach();return}
-  if(e.target.id==='coClear'){e.preventDefault();CO.msgs=[];coSave();renderCoach()}});
+  if(e.target.closest('#coUnfocus')){CO.focus=null;coMeta();coMsgs();return}
+  if(e.target.closest('#coClear')){e.preventDefault();CO.msgs=[];coSave();coMsgs();coMeta()}});
 
 // ---------- TradingView pro chart (free embedded widget: candles, drawing tools, indicators) ----------
 const tvSym=s=>/\.L$/.test(s)?'LSE:'+s.slice(0,-2).replace(/\.$/,''):s.replace(/-/g,'.');
