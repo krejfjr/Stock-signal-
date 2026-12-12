@@ -371,6 +371,13 @@ body.coachon #v-coach{position:fixed;left:0;right:0;top:var(--hdr,64px);bottom:c
 .co-globe[aria-pressed=true]{color:var(--ice);background:light-dark(rgba(47,125,225,.12),rgba(108,182,255,.15))}
 .co-web{font-size:11.5px;font-weight:700;color:var(--ice);margin-bottom:6px;display:flex;align-items:center;gap:5px}.co-web::before{content:"";width:12px;height:12px;border-radius:50%;border:1.6px solid currentColor;box-sizing:border-box}
 .co-src{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.co-src a{font-size:12px;font-weight:600;text-decoration:none;color:var(--ink);background:var(--pan);border:.5px solid var(--gline);border-radius:999px;padding:4px 10px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* stock page: breathing room and a hairline between sections */
+#detail>section,#detail>.grp:first-of-type{margin-top:28px}
+#detail>section.blk{padding-top:24px;border-top:.5px solid var(--line)}
+#detail>section.blk h3{margin-bottom:12px}
+#detail>section.blk p{line-height:1.6}
+#detail .pxh{margin-top:0}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -453,7 +460,7 @@ body.coachon #v-coach{position:fixed;left:0;right:0;top:var(--hdr,64px);bottom:c
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 51. <a href="#welcome">About Tenscore</a></footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 52. <a href="#welcome">About Tenscore</a></footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <div id="tv" role="dialog" aria-modal="true" aria-label="Pro chart" hidden><div class="tvh"><b id="tvt"></b><span class="muted" id="tvs"></span><button class="x" id="tvClose" aria-label="Close chart">✕</button></div><div id="tvBox"></div><p class="tvf">Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a></p></div>
 <script src="config.js"></script>
