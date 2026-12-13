@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="alternate icon" type="image/png" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://s3.tradingview.com; frame-src https://www.tradingview-widget.com https://s.tradingview.com https://www.tradingview.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://finnhub.io wss://ws.finnhub.io https://raw.githubusercontent.com https://api.twelvedata.com https://api.frankfurter.app https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://s3.tradingview.com; frame-src https://www.tradingview-widget.com https://s.tradingview.com https://www.tradingview.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://finnhub.io wss://ws.finnhub.io https://raw.githubusercontent.com https://api.frankfurter.app https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'; manifest-src 'self'">
 <title>Tenscore</title>
 <script>try{const t=JSON.parse(localStorage.getItem("ss.theme")||"\"auto\"");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -405,13 +405,7 @@ body.coachon #v-coach{position:fixed;left:0;right:0;top:var(--hdr,64px);bottom:c
     <div class="row"><div style="flex:1 1 260px"><input type="text" id="keyIn" placeholder="Finnhub API key" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" name="fh-token-input"></div><button class="pri" id="keySave">Save</button><button id="keyTest">Test key</button><button id="keyClear">Remove key</button></div>
     <p class="muted" id="keyMsg" style="margin:10px 0 0" aria-live="polite"></p>
     </details>
-    <details><summary><h3 style="margin:0">Price charts (optional)</h3></summary>
-    <p class="muted" style="margin:0 0 10px">Charts and candles work without a key. A Twelve Data key (<a href="https://twelvedata.com/register">twelvedata.com</a>) is only needed if you prefer their data.</p>
-    <p class="keylock" hidden style="margin:0 0 10px;padding:10px 12px;border-radius:10px;background:var(--pan);border:1px solid var(--line);font-size:14px"><b>Log in to add API keys.</b> You need a free account first (Account, at the top of Settings).</p>
-    <div class="row"><div style="flex:1 1 260px"><input type="text" id="tdIn" placeholder="Twelve Data API key" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" name="td-token-input"></div><button class="pri" id="tdSave">Save</button></div>
-    <p class="muted" id="tdMsg" style="margin:10px 0 0" aria-live="polite"></p>
-    </details>
-    <details><summary><h3 style="margin:0">Currency</h3></summary>
+        <details><summary><h3 style="margin:0">Currency</h3></summary>
     <p class="muted" style="margin:0 0 10px">Show your portfolio’s value and profit in pounds, at today’s exchange rate. Share prices stay in dollars, like in Trading 212.</p>
     <div class="tabs" id="curSel" role="group" aria-label="Currency"><button data-cur="USD">US dollars ($)</button><button data-cur="GBP">Pounds (£)</button></div>
     <p class="muted" id="curMsg" style="margin:6px 0 0"></p>
@@ -460,7 +454,7 @@ body.coachon #v-coach{position:fixed;left:0;right:0;top:var(--hdr,64px);bottom:c
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 55. <a href="#welcome">About Tenscore</a></footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 56. <a href="#welcome">About Tenscore</a></footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <div id="tv" role="dialog" aria-modal="true" aria-label="Pro chart" hidden><div class="tvh"><b id="tvt"></b><span class="muted" id="tvs"></span><button class="x" id="tvClose" aria-label="Close chart">✕</button></div><div id="tvBox"></div><p class="tvf">Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a></p></div>
 <script src="config.js"></script>
@@ -1235,18 +1229,10 @@ function drawPaper(){const s=$('#pchart');if(pro)pro.disconnect();if(!s||!S.pape
 document.addEventListener('click',async e=>{if(e.target.id!=='paperReset')return;if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='Tap again to confirm';return}S.paper=null;store.set('ss.paper',null);e.target.textContent='Starting…';await paperTick();renderTrack()});
 
 // ---------- share price chart: history from Twelve Data, live ticks from Finnhub ----------
-S.tdKey=String(store.get('ss.td','')||'').replace(/[^A-Za-z0-9]/g,'');S.pr={range:store.get('ss.prr','1M'),mode:store.get('ss.prm','line')==='candle'?'candle':'line'};
+S.pr={range:store.get('ss.prr','1M'),mode:store.get('ss.prm','line')==='candle'?'candle':'line'};
 const PRANGES={'1D':{i:'5min',n:160,lbl:'today'},'1W':{i:'30min',n:70,lbl:'past week'},'1M':{i:'1day',n:23,lbl:'past month'},'3M':{i:'1day',n:66,lbl:'past 3 months'},'1Y':{i:'1day',n:253,lbl:'past year'},'5Y':{i:'1week',n:262,lbl:'past 5 years'}};
 if(!PRANGES[S.pr.range])S.pr.range='1M';
 const pcache={};let PX={sym:null,range:null,v:null},pxro,pxT=0;
-async function tdSeries(sym,r){const k=sym+'|'+r,c=pcache[k],P=PRANGES[r],intr=/min/.test(P.i);
-  if(c&&Date.now()-c.t<(intr?3e5:36e5))return c.v;
-  const u='https://api.twelvedata.com/time_series?symbol='+encodeURIComponent(sym)+'&interval='+P.i+'&outputsize='+P.n+'&order=ASC&apikey='+encodeURIComponent(S.tdKey);
-  let j;try{j=await(await fetch(u)).json()}catch(e){throw new Error('Couldn’t reach Twelve Data.')}
-  if(!j||j.status!=='ok'||!Array.isArray(j.values))throw new Error(j&&j.code===429?'Twelve Data limit reached (8 charts a minute on the free plan). Try again in a minute.':j&&j.code===401?'Twelve Data rejected the key. Check it in ⚙ settings.':(j&&j.message)||'No price history for this stock.');
-  let v=j.values.map(x=>({t:x.datetime,o:+x.open,h:+x.high,l:+x.low,c:+x.close,vol:+x.volume||0})).filter(x=>x.c>0);
-  if(r==='1D'&&v.length){const day=v[v.length-1].t.slice(0,10);v=v.filter(x=>x.t.slice(0,10)===day)}
-  pcache[k]={t:Date.now(),v};return v}
 const SRV_R={'1D':['1d','5m'],'1W':['5d','30m'],'1M':['1mo','1d'],'3M':['3mo','1d'],'1Y':['1y','1d'],'5Y':['5y','1wk']};
 async function srvSeries(sym,r){const k='s|'+sym+'|'+r,c=pcache[k],intr=/m$/.test(SRV_R[r][1]);if(c&&Date.now()-c.t<(intr?6e4:9e5))return c.v;
   let j;try{const x=await fetch(PRICE_URL+'?chart='+encodeURIComponent(sym)+'&r='+SRV_R[r][0]+'&i='+SRV_R[r][1]);if(!x.ok)throw 0;j=await x.json()}catch(e){throw new Error('Couldn’t load the price history.')}
@@ -1259,7 +1245,7 @@ function jobSeries(sym){const P=S.pf[sym];if(!P||!P.d)return[];return P.d.map((d
 async function loadPx(){const sym=S.sel,r=S.pr.range,note=$('#pxnote');if(!$('#pxchart'))return;
   PX={sym,range:r,v:null,err:''};await loadPfile(sym).catch(()=>{});if(S.sel!==sym)return;
   note.textContent='Loading…';
-  try{PX.v=S.tdKey?await tdSeries(sym,r):await srvSeries(sym,r);note.textContent=r==='1D'||r==='1W'?'New York time':''}
+  try{PX.v=await srvSeries(sym,r);note.textContent=r==='1D'||r==='1W'?'New York time':''}
   catch(e){PX.v=jobSeries(sym);PX.basic=true;note.textContent=PX.v.length?'':e.message}
   if(S.sel!==sym||S.pr.range!==r)return;pxTick(true);drawPx()}
 function pxTick(silent){const d=S.data[PX.sym];if(!PX.v||!PX.v.length||!d||!d.q||!d.q.c)return;const l=PX.v[PX.v.length-1],c=d.q.c;
@@ -1518,13 +1504,9 @@ let tmr;document.addEventListener('input',e=>{
 $('#back').addEventListener('click',()=>{if(history.length>1)history.back();else location.hash='home'});
 $('#star').addEventListener('click',()=>{const s=S.sel;if(S.list.includes(s))S.list=S.list.filter(x=>x!==s);else S.list.push(s);store.set('ss.list',S.list);updStar()});
 $('#toPort').addEventListener('click',()=>{S.edit=null;S.prefill=S.sel;location.hash='port';setTimeout(()=>{const n=$('#pf-n');if(n)n.focus()},50)});
-$('#keyBtn').addEventListener('click',()=>{const kb=$('#keybox');kb.classList.toggle('on');try{t2Load()}catch(x){}alertInfo();showCur();$('#tdIn').value=S.tdKey;$('#tdMsg').textContent=S.tdKey?'Chart key ends …'+S.tdKey.slice(-4)+'.':'';$('#keyIn').value=S.key;$('#keyMsg').textContent=S.key?'Current key ends …'+S.key.slice(-4)+'.':'';if(kb.classList.contains('on'))scrollTo(0,0)});
+$('#keyBtn').addEventListener('click',()=>{const kb=$('#keybox');kb.classList.toggle('on');try{t2Load()}catch(x){}alertInfo();showCur();$('#keyIn').value=S.key;$('#keyMsg').textContent=S.key?'Current key ends …'+S.key.slice(-4)+'.':'';if(kb.classList.contains('on'))scrollTo(0,0)});
 $('#keySave').addEventListener('click',()=>{if(keysLocked()){$('#keyMsg').textContent='Log in or create an account first (Account, above).';return}S.key=$('#keyIn').value.replace(/[^A-Za-z0-9]/g,'');store.set('ss.key',S.key);S.data={};S.dcf={};store.set('ss.dcf2',{});$('#keyMsg').textContent='Saved key ending …'+S.key.slice(-4)+'.';$('#keybox').classList.remove('on');$('#status').textContent='Loading live data…';loadAll()});
-$('#tdSave').addEventListener('click',async()=>{if(keysLocked()){$('#tdMsg').textContent='Log in or create an account first (Account, above).';return}const k=$('#tdIn').value.replace(/[^A-Za-z0-9]/g,''),m=$('#tdMsg');S.tdKey=k;store.set('ss.td',k);for(const x in pcache)delete pcache[x];
-  if(!k){m.textContent='Chart key removed.';return}m.textContent='Checking…';
-  try{const j=await(await fetch('https://api.twelvedata.com/time_series?symbol=AAPL&interval=1day&outputsize=1&apikey='+encodeURIComponent(k))).json();m.textContent=j&&j.status==='ok'?'✅ Key works. Open any stock to see its chart.':'❌ Twelve Data said: '+((j&&j.message)||'unknown error')}
-  catch(e){m.textContent='❌ Couldn’t reach Twelve Data.'}
-  if(S.view==='stock')loadPx()});
+// (Twelve Data key removed: charts come from Tenscore's price service)
 $('#keyClear').addEventListener('click',()=>{S.key='';store.set('ss.key','');try{wsClose()}catch(e){}$('#keyIn').value='';$('#keyMsg').textContent='Key removed. Prices still work without it.';loadAll()});
 $('#keyTest').addEventListener('click',async()=>{const k=$('#keyIn').value.replace(/[^A-Za-z0-9]/g,''),m=$('#keyMsg');if(!k){m.textContent='Paste your key first.';return}m.textContent='Testing…';
   try{const r=await fetch('https://finnhub.io/api/v1/quote?symbol=AAPL&token='+encodeURIComponent(k));let j=null;try{j=await r.json()}catch(e){}
@@ -1605,7 +1587,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
 
 // ---------- accounts and cloud sync (Supabase) ----------
 const CFG=window.SIGNAL_CONFIG||{};
-const SYNC=['ss.list','ss.port','ss.dcf2','ss.phist','ss.theme','ss.prange','ss.prr','ss.prm','ss.cur','ss.ntfy','ss.key','ss.td','ss.t212'];
+const SYNC=['ss.list','ss.port','ss.dcf2','ss.phist','ss.theme','ss.prange','ss.prr','ss.prm','ss.cur','ss.ntfy','ss.key','ss.t212'];
 let sb=null,user=null,syncTimer=null,recovering=false,isAdmin=false;
 const acctOn=()=>!!(CFG.supabaseUrl&&CFG.supabaseKey);
 const acctMsg=t=>{const m=$('#acctMsg');if(m)m.textContent=t};
@@ -1631,7 +1613,7 @@ async function pull(){if(!sb||!user)return;
 // API keys can only be added while logged in, so they're always backed up to the account
 const keysLocked=()=>acctOn()&&!user;
 function keyLockRender(){const L=keysLocked();document.querySelectorAll('.keylock').forEach(e=>e.hidden=!L);
-  for(const id of ['keyIn','keySave','keyTest','tdIn','tdSave']){const e=$('#'+id);if(e)e.disabled=L}
+  for(const id of ['keyIn','keySave','keyTest']){const e=$('#'+id);if(e)e.disabled=L}
   if(!L){let pk=null;try{pk=sessionStorage.getItem('ss.pendingKey')}catch(e){}if(pk&&!S.key){S.key=pk;store.set('ss.key',pk);try{sessionStorage.removeItem('ss.pendingKey')}catch(e){}loadAll()}}}
 function acctRender(){keyLockRender();const box=$('#acct');if(!box)return;box.hidden=!acctOn();if(!acctOn())return;const b=$('#acctBody');
   if(recovering){b.innerHTML=`<p class="muted" style="margin:0 0 8px">Choose a new password.</p><div class="row"><div style="flex:1 1 220px"><input type="password" id="acNew" placeholder="New password (8+ characters)" autocomplete="new-password"></div><button class="pri" id="acSetPw">Save password</button></div>`;return}
