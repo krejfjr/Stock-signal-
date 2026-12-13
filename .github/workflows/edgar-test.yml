@@ -1,0 +1,23 @@
+name: EDGAR check (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      tickers:
+        description: 'Comma-separated tickers (blank = default sample)'
+        required: false
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/edgar-test.js
+        env:
+          FINNHUB_KEY: ${{ secrets.FINNHUB_KEY }}
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+          TICKERS: ${{ github.event.inputs.tickers }}
