@@ -432,14 +432,6 @@ body.coachon #v-coach{position:fixed;left:0;right:0;top:var(--hdr,64px);bottom:c
     <input type="file" id="t212File" accept=".csv,text/csv" aria-label="Trading 212 CSV file">
     <div id="t212Out" style="margin-top:10px"></div>
     </details>
-    <details><summary><h3 style="margin:0">Backup</h3></summary>
-    <p class="muted" style="margin:0 0 10px">Your portfolio, watchlist and settings live only in this browser. Save a backup now and then, for example in Notes. API keys aren’t included.</p>
-    <div class="row"><button id="bkCopy">Copy backup</button><button id="bkSave">Download file</button></div>
-    <p class="muted" style="margin:14px 0 6px">To restore, paste a backup or choose a backup file:</p>
-    <textarea id="bkIn" rows="3" style="width:100%;font:13px/1.4 ui-monospace,monospace;border-radius:12px;border:1px solid var(--line);background:var(--pan);color:var(--ink);padding:10px"></textarea>
-    <div class="row" style="margin-top:8px"><input type="file" id="bkFile" accept=".json,application/json" aria-label="Backup file" style="flex:1 1 200px"><button class="pri" id="bkRestore">Restore</button></div>
-    <p class="muted" id="bkMsg" style="margin:10px 0 0" aria-live="polite"></p>
-    </details>
   </section>
   <section class="view" id="v-welcome" hidden></section>
   <section class="view" id="v-home"></section>
@@ -454,7 +446,7 @@ body.coachon #v-coach{position:fixed;left:0;right:0;top:var(--hdr,64px);bottom:c
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 56. <a href="#welcome">About Tenscore</a></footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 57. <a href="#welcome">About Tenscore</a></footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <div id="tv" role="dialog" aria-modal="true" aria-label="Pro chart" hidden><div class="tvh"><b id="tvt"></b><span class="muted" id="tvs"></span><button class="x" id="tvClose" aria-label="Close chart">✕</button></div><div id="tvBox"></div><p class="tvf">Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a></p></div>
 <script src="config.js"></script>
@@ -1529,16 +1521,6 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-cur]
 function alertInfo(){let t=store.get('ss.ntfy','');if(!t){const a=new Uint8Array(9);crypto.getRandomValues(a);t='signal-'+[...a].map(x=>x.toString(36).padStart(2,'0')).join('').slice(0,14);store.set('ss.ntfy',t)}
   $('#ntfyTopic').textContent=t;$('#alertList').textContent=active().join(',')||'(add holdings or watchlist stocks first)'}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;const txt=$('#'+b.dataset.copy).textContent;try{await navigator.clipboard.writeText(txt);$('#copyMsg').textContent='Copied.'}catch(x){$('#copyMsg').textContent='Copy failed; press and hold the text to copy it.'}});
-// ---------- backup ----------
-const BK=['ss.list','ss.port','ss.dcf2','ss.phist','ss.theme','ss.prange','ss.prr','ss.prm','ss.cur','ss.ntfy'];
-function backupText(){const data={};for(const k of BK){try{const v=localStorage.getItem(k);if(v!=null)data[k]=JSON.parse(v)}catch(e){}}return JSON.stringify({app:'stock-signal',v:1,t:new Date().toISOString(),data})}
-$('#bkCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(backupText());$('#bkMsg').textContent='Backup copied. Paste it into Notes to keep it safe.'}catch(e){$('#bkIn').value=backupText();$('#bkMsg').textContent='Copy failed, so the backup is in the box above: select and copy it.'}});
-$('#bkSave').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([backupText()],{type:'application/json'}));a.download='stock-signal-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);$('#bkMsg').textContent='Backup file saved to your downloads.'});
-$('#bkFile').addEventListener('change',async e=>{const f0=e.target.files&&e.target.files[0];if(f0)$('#bkIn').value=await f0.text()});
-$('#bkRestore').addEventListener('click',()=>{const m=$('#bkMsg');let j;try{j=JSON.parse($('#bkIn').value.trim())}catch(e){m.textContent='That isn’t a valid backup. Paste the whole text or choose the file.';return}
-  if(!j||j.app!=='stock-signal'||!j.data){m.textContent='That isn’t a Tenscore backup.';return}
-  const b=$('#bkRestore');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to replace current data';return}
-  for(const k of BK)if(k in j.data){try{localStorage.setItem(k,JSON.stringify(j.data[k]))}catch(e){}}m.textContent='Restored. Reloading…';setTimeout(()=>location.reload(),600)});
 // ---------- Trading 212 import ----------
 function parseCSV(t){const rows=[];let row=[],cur='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];
   if(q){if(ch==='"'){if(t[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch}
