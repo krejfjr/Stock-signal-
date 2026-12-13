@@ -530,7 +530,7 @@ async function srvQuotes(syms){syms=[...new Set(syms)].filter(Boolean);const out
   for(let i=0;i<syms.length;i+=100){let r;try{r=await fetch(PRICE_URL+'?s='+encodeURIComponent(syms.slice(i,i+100).join(',')))}catch(e){throw new Error('Couldn’t reach the price service. Check your internet connection.')}
     if(!r.ok)throw new Error('Prices are unavailable right now ('+r.status+').');Object.assign(out,(await r.json()).q||{})}
   return out}
-function applyQ(s,x){const d=S.data[s];if(!d||!x||num(x.c)===null)return;d.q={...(d.q||{}),c:x.c,pc:num(x.pc)??(d.q||{}).pc,dp:num(x.dp)??(d.q||{}).dp,live:1};d.qT=Date.now()}
+function applyQ(s,x){const d=S.data[s];if(!d||!x||num(x.c)===null)return;if(isUK(s)&&x.cu!=='GBX'&&x.cu!=='USD'&&!(d.cu==='USD')){const p=(d.q&&d.q.c)||0;if(p&&p/x.c>30&&p/x.c<300)x={...x,c:x.c*100,pc:num(x.pc)!==null?x.pc*100:x.pc}}d.q={...(d.q||{}),c:x.c,pc:num(x.pc)??(d.q||{}).pc,dp:num(x.dp)??(d.q||{}).dp,live:1};d.qT=Date.now()}
 async function api(path,params={},bg){
   if(path==='quote'){try{const m=await srvQuotes([params.symbol]),x=m[params.symbol];if(x)return {c:x.c,pc:x.pc,dp:x.dp,t:Math.floor(x.t/1000)}}catch(e){if(!S.key)throw e}if(!S.key)return {}}
   if(!S.key)throw new Error('This needs a free Finnhub key (⚙ Settings).');
@@ -718,7 +718,7 @@ const metr=SignalScore.metr;
 S.mk=null;S.srv=false;S.srvPaper=false;S.srvTrack=false;
 const convH=h=>h?{pe:(h.pe||[]).map(x=>({t:new Date(x.t),v:x.v})),margin:(h.margin||[]).map(x=>({t:new Date(x.t),v:x.v}))}:{};
 async function getJSON(f){for(const base of [/^https?:\/\/(127\.0\.0\.1|localhost)/.test(location.href)?'data/':'https://raw.githubusercontent.com/krejfjr/Stock-signal-/main/data/','data/']){try{const r=await fetch(base+f+'?v='+Math.floor(Date.now()/12e4),{cache:'no-store'});if(r.ok)return await r.json()}catch(e){}}return null}
-async function loadMarket(){if(!live())return false;const mk=await getJSON('market.json');if(!mk||!mk.stocks)return false;S.mk=mk;getJSON('sectors.json').then(x=>{if(x&&x.list){S.sec=x;if(S.view==='home')renderHome()}});getJSON('uk.json').then(u=>{if(u&&u.stocks){S.uk=u;hydrateUK();renderCurrent()}});
+async function loadMarket(){if(!live())return false;const mk=await getJSON('market.json');if(!mk||!mk.stocks)return false;S.mk=mk;getJSON('sectors.json').then(x=>{if(x&&x.list){S.sec=x;if(S.view==='home')renderHome()}});getJSON('uk.json').then(u=>{if(u&&u.stocks){S.uk=u;fixPence();hydrateUK();renderCurrent()}});
   for(const s in mk.stocks){const x=mk.stocks[s],o=S.data[s];if(o&&o.loaded&&!o.lite&&!o.fromMk)continue;
     S.data[s]={...x,hist:convH(x.hist),q:o&&o.q&&o.q.c&&!o.fromMk?o.q:x.q,lite:true,fromMk:true,loaded:mk.t,peers:o&&o.peers,ern:o&&o.ern,news:o&&o.news}}
   if(mk.spy&&mk.spy.c&&!S.spy)S.spy=mk.spy.c;
@@ -1529,9 +1529,16 @@ function parseCSV(t){const rows=[];let row=[],cur='',q=false;for(let i=0;i<t.len
 let T212=null;
 // Trading 212 API import, through the "t212" server function (Trading 212 doesn't allow calls straight from a browser)
 const t2Load=()=>{const k=store.get('ss.t212',null);if(k&&k.k){$('#t2Key').value=k.k;$('#t2Sec').value=k.s||'';$('#t2Forget').hidden=false}};
+// London prices in the app are in pence (or dollars for USD funds). Trading 212 may give pounds (GBP) or pence (GBX):
+// compare its current price with the app's price to pick the factor, falling back to the currency code.
+function ukRef(s){const d=S.data[s],u=S.uk&&S.uk.stocks[s];return (d&&d.q&&d.q.c)||(u&&u.c)||null}
+function penceFactor(s,cur,c){const u=S.uk&&S.uk.stocks[s];if(u&&u.cu==='USD')return 1;const ref=ukRef(s);
+  if(ref&&cur>0){const r=ref/cur;if(r>30&&r<300)return 100;if(r>0.3&&r<3)return 1}return c==='GBP'?100:1}
+// repair holdings saved in pounds before this fix (e.g. VUAG at 106.86 instead of 10686p)
+function fixPence(){let ch=0;for(const h of S.port||[]){if(!isUK(h.s))continue;const u=S.uk.stocks[h.s];if(!u||u.cu==='USD'||!u.c||!h.px)continue;const r=u.c/h.px;if(r>30&&r<300){h.px=+(h.px*100).toFixed(4);ch=1}}if(ch)store.set('ss.port',S.port)}
 function t2Map(p){let t=String(p.ticker||''),c=String(p.currency||'').toUpperCase(),px=p.avg,s=null;
   const us=t.match(/^(.+?)_US_EQ$/);if(us)s=us[1].replace(/_/g,'.');
-  else{const uk=t.match(/^(.+?)l_EQ$/);if(uk){s=uk[1].replace(/_/g,'.').replace(/\.$/,'')+'.L';if(c==='GBP')px*=100}}
+  else{const uk=t.match(/^(.+?)l_EQ$/);if(uk){s=uk[1].replace(/_/g,'.').replace(/\.$/,'')+'.L';px*=penceFactor(s,+p.cur,c)}}
   if(!s)return null;if(us&&!(S.mk&&S.mk.stocks[s])&&!S.data[s])return null;if(!us&&!(S.uk&&S.uk.stocks[s]))return null;
   return{s,sh:+p.qty.toFixed(6),px:+px.toFixed(4),a:Date.parse(p.opened)||Date.now(),n:p.name}}
 document.addEventListener('click',async e=>{const id=e.target.id;if(id!=='t2Go'&&id!=='t2Forget')return;const msg=$('#t2Msg');
