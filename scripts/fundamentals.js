@@ -55,11 +55,12 @@ async function quotes(syms) {
 }
 // daily or monthly closes: [{ t, c, h, l }]
 async function chart(sym, range, interval) {
-  const j = await yahoo(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yh(sym))}?range=${range}&interval=${interval}`);
+  const j = await yahoo(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yh(sym))}?range=${range}&interval=${interval}&events=div`);
   const r = j && j.chart && j.chart.result && j.chart.result[0]; if (!r || !r.timestamp) return null;
   const q = (r.indicators && r.indicators.quote && r.indicators.quote[0]) || {}, adj = r.indicators && r.indicators.adjclose && r.indicators.adjclose[0] && r.indicators.adjclose[0].adjclose;
   const out = [];
   for (let i = 0; i < r.timestamp.length; i++) { const c = num(q.close && q.close[i]); if (c === null) continue; out.push({ t: r.timestamp[i] * 1000, c, a: num(adj && adj[i]) ?? c, h: num(q.high && q.high[i]) ?? c, l: num(q.low && q.low[i]) ?? c }); }
+  const dv = r.events && r.events.dividends; out.divs = dv ? Object.values(dv).map(x => ({ t: x.date * 1000, v: num(x.amount) })).filter(x => x.v > 0).sort((a, b) => a.t - b.t) : [];
   return out;
 }
 // 52-week range, returns and beta from one year of daily prices (beta against the S&P 500 ETF)
@@ -68,9 +69,13 @@ function priceStats(d1y, spy1y) {
   const last = d1y[d1y.length - 1], c = last.c, t = last.t;
   const at = ms => { let best = null; for (const x of d1y) { if (x.t <= ms) best = x; else break; } return best; };
   const back = days => at(t - days * DAY);
-  const ret = (x) => x && x.a > 0 ? (last.a / x.a - 1) * 100 : null;
+  const ret = (x) => x && x.c > 0 ? (c / x.c - 1) * 100 : null; // price-only, like the score was built on
   const m0 = new Date(t); const prevMonthEnd = Date.UTC(m0.getUTCFullYear(), m0.getUTCMonth(), 1) - 1;
-  const o = { hi: Math.max(...d1y.map(x => x.h)), lo: Math.min(...d1y.map(x => x.l)), r52: ret(d1y[0]), rMTD: ret(at(prevMonthEnd)), mom: ret(back(182)) };
+  const o = { hi: Math.max(...d1y.map(x => x.h)), lo: Math.min(...d1y.map(x => x.l)), r52: ret(back(364) || d1y[0]), rMTD: ret(at(prevMonthEnd)), mom: ret(back(182)) };
+  // dividend yield: latest payment x payments in the last year (the usual "indicated" yield); 0 if none paid
+  const dv = (d1y.divs || []).filter(x => x.t > t - 380 * DAY);
+  o.div = dv.length ? dv[dv.length - 1].v * Math.min(Math.max(dv.length, 1), 12) / c * 100 : 0;
+  if (dv.length >= 2 && dv[dv.length - 1].v > 3 * dv[dv.length - 2].v) o.div = dv.slice(0, -1).reduce((a, x) => a + x.v, 0) / c * 100; // one-off special dividend
   if (spy1y && spy1y.length > 30) {
     const sp = new Map(spy1y.map(x => [new Date(x.t).toISOString().slice(0, 10), x.a])), rs = [], rm = [];
     for (let i = 1; i < d1y.length; i++) {
@@ -109,6 +114,23 @@ const TAGS = {
 const UNIT = { eps: 'USD/shares', dps: 'USD/shares', sh: 'shares' };
 const FORMS = /^(10-K|10-Q|10-KT|10-QT|20-F|40-F|6-K|8-K)/;
 
+// EPS in old filings isn't adjusted for later stock splits. Share counts implied by profit / EPS jump at a split,
+// so scale earlier EPS figures down by that factor.
+function splitAdjust(out) {
+  if (!out.eps || !out.ni) return;
+  const ann = r => r.length === 3 && (Date.parse(r[1]) - Date.parse(r[0])) / 864e5 > 340;
+  const ni = new Map(out.ni.r.filter(ann).map(r => [r[1], r[2]]));
+  const pts = out.eps.r.filter(ann).filter(r => ni.has(r[1]) && Math.abs(r[2]) > 0.01).map(r => ({ end: r[1], sh: ni.get(r[1]) / r[2] })).filter(x => x.sh > 0).sort((a, b) => (a.end < b.end ? 1 : -1));
+  const cuts = []; // { before: date, f: factor }
+  for (let k = 1; k < pts.length; k++) {
+    const ratio = pts[k - 1].sh / pts[k].sh;
+    if (ratio >= 1.8) { const f = [2, 3, 4, 5, 8, 10, 15, 20, 25, 50].reduce((a, b) => (Math.abs(b - ratio) < Math.abs(a - ratio) ? b : a)); if (Math.abs(f - ratio) / f < 0.2) cuts.push({ before: pts[k].end, f }); }
+  }
+  if (!cuts.length) return;
+  out.eps.r = out.eps.r.map(r => { const end = r.length === 3 ? r[1] : r[0]; let f = 1; for (const c of cuts) if (end <= c.before) f *= c.f; if (f === 1) return r; const v = r[r.length - 1] / f; return r.length === 3 ? [r[0], r[1], v] : [r[0], v]; });
+  out.split = cuts;
+}
+
 // Shrink a company-facts file (megabytes) to the few rows we use (kilobytes), keeping ~11 years.
 function compact(facts) {
   const g = (facts && facts.facts && facts.facts['us-gaap']) || {}, since = new Date(Date.now() - 11 * 365 * DAY).toISOString().slice(0, 10);
@@ -129,6 +151,7 @@ function compact(facts) {
     for (const x of best.keep.sort((a, b) => (a.filed < b.filed ? -1 : 1))) m.set((x.start || '') + '|' + x.end, x);
     out[key] = { tag: best.tag, r: [...m.values()].map(x => (x.start ? [x.start, x.end, x.val] : [x.end, x.val])) };
   }
+  splitAdjust(out);
   return out;
 }
 
@@ -230,7 +253,6 @@ function ratios(B, price) {
   if (mcap && B.fcf != null && B.fcf !== 0) m.pfcf = B.fcf > 0 ? mcap / B.fcf : -1;
   if (B.eq > 0) { if (mcap) m.pb = mcap / B.eq; if (B.roe != null) m.roe = B.roe; if (B.debt != null) m.de = B.debt / B.eq; }
   if (B.cr != null) m.cr = B.cr;
-  if (B.dps != null) m.div = B.dps / price * 100;
   if (mcap) m.mcap = mcap / 1e6; // millions, like Finnhub
   for (const k in m) if (m[k] !== null && !isFinite(m[k])) m[k] = null;
   return m;

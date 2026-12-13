@@ -144,10 +144,10 @@ async function push(title,body,{tags='chart_with_upwards_trend',prio=3}={}){
     const d1=await F.chart(sym,'1y','1d').catch(()=>null),pst=F.priceStats(d1,SPY1);
     // Finnhub only when something is still missing (foreign companies, banks with unusual filings, no SEC data)
     const miss=CORE.filter(k=>mE[k]==null).length;
-    const mt=(miss>2||!E)?(await api('stock/metric',{symbol:sym,metric:'all'})||{}):{};
+    const mt=(miss>0||!E)?(await api('stock/metric',{symbol:sym,metric:'all'})||{}):{};
     const mF=SS.metr(mt.metric,null),m={};
     for(const k of new Set([...Object.keys(mF),...Object.keys(mE),...Object.keys(pst)]))m[k]=num(mE[k])??num(pst[k])??num(mF[k]);
-    const d={name:old.name||name,ind:old.ind||null,q:{c:num(q.c),dp:num(q.dp),t:num(q.t)},m,src:E?(miss>2?'sec+fh':'sec'):'fh',
+    const d={name:old.name||name,ind:old.ind||null,q:{c:num(q.c),dp:num(q.dp),t:num(q.t)},m,src:E?(miss>0&&mt.metric?'sec+fh':'sec'):'fh',
       hist:E&&E.hist?E.hist:{pe:series(mt.series&&mt.series.quarterly&&(mt.series.quarterly.peTTM||mt.series.quarterly.pe)),margin:series(mt.series&&mt.series.quarterly&&mt.series.quarterly.netMargin)},
       logo:old.logo||null,rec:old.rec||null,recT:old.recT||0,earn:old.earn||[],earnT:old.earnT||0,shares:old.shares||[],profT:old.profT||0,sh:old.sh||[]};
     if(!d.hist.pe.length){const oh=HIST[sym]||old.hist;if(oh)d.hist=oh}
