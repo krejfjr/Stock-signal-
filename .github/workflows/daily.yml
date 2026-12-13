@@ -30,6 +30,7 @@ jobs:
       - name: Score the market, run the practice accounts and send alerts
         env:
           FINNHUB_KEY: ${{ secrets.FINNHUB_KEY }}
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           ALERT_TICKERS: ${{ vars.ALERT_TICKERS }}
           ALERT_TEST: ${{ inputs.test_alert && '1' || '' }}

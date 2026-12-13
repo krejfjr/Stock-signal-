@@ -171,56 +171,70 @@ function latestInstant(c, key, maxAgeDays = 400) {
 function instantNear(c, key, end, tol = 20) { const s = c[key]; if (!s) return null; const r = s.r.find(x => x.length === 2 && near(x[0], end, tol)); return r ? r[1] : null; }
 function annuals(c, key) { const s = c[key]; if (!s) return []; return s.r.filter(r => r.length === 3 && days(r[0], r[1]) >= 350 && days(r[0], r[1]) <= 380).sort((a, b) => (a[1] < b[1] ? -1 : 1)); }
 
-// Metrics in the same units the score already uses (percentages as numbers, ratios as multiples).
-// price = latest share price (USD). monthly = month-end prices for the P/E history.
-function metrics(c, price, monthly) {
-  const m = {}, why = [];
-  if (!c || !(price > 0)) return { m, hist: null, why: ['no data'] };
+// Price-independent figures from the filings (stored in data/edgar.json and refreshed about weekly).
+// monthly = month-end prices, used once to build the quarterly P/E history.
+function base(c, monthly) {
+  if (!c) return null;
   const rev = latestTTM(c, 'rev'), ni = latestTTM(c, 'ni'), eps = latestTTM(c, 'eps'), ocf = latestTTM(c, 'ocf'), cap = latestTTM(c, 'capex'), dps = latestTTM(c, 'dps');
   const eq = latestInstant(c, 'eq'), ca = latestInstant(c, 'ca'), cl = latestInstant(c, 'cl');
-  // diluted shares implied by profit / EPS (works for any share class mix); else weighted-average diluted shares
-  let sh = null;
-  if (ni && eps && Math.abs(eps.v) > 0.01 && ni.end === eps.end) sh = ni.v / eps.v;
-  if (!(sh > 0)) { const s = latestTTM(c, 'sh'); const w = c.sh && c.sh.r.filter(r => r.length === 3).sort((a, b) => (a[1] < b[1] ? 1 : -1))[0]; if (w) sh = w[2]; if (s && !w) sh = s.v; }
-  const mcap = sh > 0 ? price * sh : null;
-  if (eps) { m.eps = eps.v; m.pe = eps.v > 0 ? price / eps.v : null; }
-  if (rev && rev.v > 0) {
-    if (mcap) m.ps = mcap / rev.v;
-    if (ni) m.margin = ni.v / rev.v * 100;
-    const r0 = ttmBefore(c, 'rev', rev.end); if (r0 > 0) m.revG = (rev.v / r0 - 1) * 100;
-  }
+  if (!eps && !rev && !ni) return null;
+  const B = { asOf: (eps || rev || ni).end, name: c.name };
+  // diluted shares implied by profit / EPS (works for any share-class mix); else weighted-average diluted shares
+  if (ni && eps && Math.abs(eps.v) > 0.01 && ni.end === eps.end && ni.v / eps.v > 0) B.sh = ni.v / eps.v;
+  else { const w = c.sh && c.sh.r.filter(r => r.length === 3).sort((a, b) => (a[1] < b[1] ? 1 : -1))[0]; if (w) B.sh = w[2]; }
+  if (eps) B.eps = eps.v;
+  if (ni) B.ni = ni.v;
+  if (rev && rev.v > 0) { B.rev = rev.v; const r0 = ttmBefore(c, 'rev', rev.end); if (r0 > 0) B.revG = (rev.v / r0 - 1) * 100; if (ni) B.margin = ni.v / rev.v * 100; }
   if (eps) {
     const e0 = ttmBefore(c, 'eps', eps.end), A = annuals(c, 'eps');
     const a5 = A.length >= 6 ? A[A.length - 6] : null, aN = A[A.length - 1];
-    if (a5 && aN && a5[2] > 0 && aN[2] > 0 && days(a5[1], aN[1]) > 4 * 365) m.epsG = ((aN[2] / a5[2]) ** (365 / (days(a5[1], aN[1]) - 1)) - 1) * 100;
-    else if (e0 > 0 && eps.v > 0) m.epsG = (eps.v / e0 - 1) * 100;
+    if (a5 && aN && a5[2] > 0 && aN[2] > 0 && days(a5[1], aN[1]) > 4 * 365) B.epsG = ((aN[2] / a5[2]) ** (365 / (days(a5[1], aN[1]) - 1)) - 1) * 100;
+    else if (e0 > 0 && eps.v > 0) B.epsG = (eps.v / e0 - 1) * 100;
   }
-  if (ocf && mcap) { const fcf = ocf.v - Math.abs(cap ? cap.v : 0); m.pfcf = fcf !== 0 ? mcap / fcf : null; if (m.pfcf !== null && m.pfcf < 0) m.pfcf = -1; }
-  if (eq && eq.v > 0) {
-    if (mcap) m.pb = mcap / eq.v;
-    if (ni) { const e1 = instantNear(c, 'eq', new Date(dt(eq.end) - 365 * DAY).toISOString().slice(0, 10)); const avg = e1 > 0 ? (eq.v + e1) / 2 : eq.v; m.roe = ni.v / avg * 100; }
+  if (ocf) B.fcf = ocf.v - Math.abs(cap ? cap.v : 0);
+  if (eq) {
+    B.eq = eq.v;
+    if (eq.v > 0 && ni) { const e1 = instantNear(c, 'eq', new Date(dt(eq.end) - 365 * DAY).toISOString().slice(0, 10)); B.roe = ni.v / (e1 > 0 ? (eq.v + e1) / 2 : eq.v) * 100; }
     const ltd = latestInstant(c, 'ltd'), nc = latestInstant(c, 'ltdNc'), cur = latestInstant(c, 'ltdCur'), st = latestInstant(c, 'std');
-    let debt = ltd && near(ltd.end, eq.end, 40) ? ltd.v : ((nc && near(nc.end, eq.end, 40) ? nc.v : 0) + (cur && near(cur.end, eq.end, 40) ? cur.v : 0));
-    if (st && near(st.end, eq.end, 40) && !(ltd && c.ltd.tag === 'DebtLongtermAndShorttermCombinedAmount')) debt += st.v;
-    if (ltd || nc || cur || st) m.de = debt / eq.v;
-  } else if (eq && eq.v <= 0) { m.pb = null; m.roe = null; why.push('negative equity'); }
-  if (ca && cl && cl.v > 0 && near(ca.end, cl.end, 5)) m.cr = ca.v / cl.v;
-  if (dps && dps.v >= 0) m.div = dps.v / price * 100;
-  else if (c.dps === undefined) m.div = 0;
-  if (mcap) m.mcap = mcap / 1e6; // millions, like Finnhub
+    if (ltd || nc || cur || st) {
+      let debt = ltd && near(ltd.end, eq.end, 40) ? ltd.v : ((nc && near(nc.end, eq.end, 40) ? nc.v : 0) + (cur && near(cur.end, eq.end, 40) ? cur.v : 0));
+      if (st && near(st.end, eq.end, 40) && !(ltd && c.ltd.tag === 'DebtLongtermAndShorttermCombinedAmount')) debt += st.v;
+      B.debt = debt;
+    }
+  }
+  if (ca && cl && cl.v > 0 && near(ca.end, cl.end, 5)) B.cr = ca.v / cl.v;
+  if (dps && dps.v >= 0) B.dps = dps.v; else if (!c.dps) B.dps = 0;
   // quarterly P/E and margin history from TTM EPS and month-end prices
-  let hist = null;
   if (monthly && monthly.length && c.eps) {
     const pAt = e => { const t = dt(e) + DAY; let b = null; for (const x of monthly) { if (x.t <= t + 20 * DAY) b = x; else break; } return b && Math.abs(b.t - t) < 40 * DAY ? b.c : null; };
     const pe = [], mg = [];
     for (const e of ends(c.eps.r).slice(0, 44).reverse()) {
-      const ev = ttmAt(c.eps.r, e), p = pAt(e); if (ev > 0 && p) pe.push({ t: dt(e), v: p / ev });
-      if (c.rev && c.ni) { const rv = ttmAt(c.rev.r, e), nv = ttmAt(c.ni.r, e); if (rv > 0 && nv !== null) mg.push({ t: dt(e), v: nv / rv * 100 }); }
+      const ev = ttmAt(c.eps.r, e), p = pAt(e); if (ev > 0 && p) pe.push({ t: dt(e), v: +(p / ev).toFixed(2) });
+      if (c.rev && c.ni) { const rv = ttmAt(c.rev.r, e), nv = ttmAt(c.ni.r, e); if (rv > 0 && nv !== null) mg.push({ t: dt(e), v: +(nv / rv * 100).toFixed(2) }); }
     }
-    hist = { pe: pe.slice(-40), margin: mg.slice(-40) };
+    B.hist = { pe: pe.slice(-40), margin: mg.slice(-40) };
   }
-  for (const k in m) if (m[k] !== null && !isFinite(m[k])) m[k] = null;
-  return { m, hist, why, asOf: (eps || rev || ni || {}).end };
+  for (const k in B) if (typeof B[k] === 'number' && !isFinite(B[k])) delete B[k];
+  return B;
 }
+// Today's ratios from the stored figures and the current price (same units the score uses).
+function ratios(B, price) {
+  const m = {};
+  if (!B || !(price > 0)) return m;
+  const mcap = B.sh > 0 ? price * B.sh : null;
+  if (B.eps != null) { m.eps = B.eps; m.pe = B.eps > 0 ? price / B.eps : null; }
+  if (mcap && B.rev > 0) m.ps = mcap / B.rev;
+  if (B.margin != null) m.margin = B.margin;
+  if (B.revG != null) m.revG = B.revG;
+  if (B.epsG != null) m.epsG = B.epsG;
+  if (mcap && B.fcf != null && B.fcf !== 0) m.pfcf = B.fcf > 0 ? mcap / B.fcf : -1;
+  if (B.eq > 0) { if (mcap) m.pb = mcap / B.eq; if (B.roe != null) m.roe = B.roe; if (B.debt != null) m.de = B.debt / B.eq; }
+  if (B.cr != null) m.cr = B.cr;
+  if (B.dps != null) m.div = B.dps / price * 100;
+  if (mcap) m.mcap = mcap / 1e6; // millions, like Finnhub
+  for (const k in m) if (m[k] !== null && !isFinite(m[k])) m[k] = null;
+  return m;
+}
+function metrics(c, price, monthly) { const B = base(c, monthly); return { m: ratios(B, price), hist: B && B.hist, asOf: B && B.asOf }; }
 
-module.exports = { secJSON, tickerMap, secTicker, compact, metrics, quotes, chart, priceStats, yh, sleep };
+module.exports = { secJSON, tickerMap, secTicker, compact, base, ratios, metrics, quotes, chart, priceStats, yh, sleep };

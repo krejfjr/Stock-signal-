@@ -6,7 +6,7 @@
 'use strict';
 const fs=require('fs'),path=require('path');
 const KEY=process.env.FINNHUB_KEY,BASE=process.env.FINNHUB_BASE||'https://finnhub.io/api/v1';
-if(!KEY){console.error('FINNHUB_KEY is not set.');process.exit(1)}
+const F=require('./fundamentals.js'); // Yahoo prices (key-free); Finnhub is only a backup when FINNHUB_KEY is set
 const DATA=path.join(__dirname,'..','data');
 const read=(f,d)=>{try{return JSON.parse(fs.readFileSync(path.join(DATA,f),'utf8'))}catch(e){return d}};
 const write=(f,v)=>fs.writeFileSync(path.join(DATA,f),JSON.stringify(v,(k,x)=>typeof x==='number'&&!Number.isInteger(x)?+x.toFixed(4):x));
@@ -16,6 +16,7 @@ const MAX=8,CAP=0.20,STOP=0.08,TRAIL=0.12,EXIT=5,PER_SECTOR=2;
 const SS=require('../score.js');
 
 async function api(p,params={}){
+  if(!KEY)return null;
   const u=new URL(BASE+'/'+p);for(const k in params)u.searchParams.set(k,params[k]);u.searchParams.set('token',KEY);
   for(let i=0;i<3;i++){try{const r=await fetch(u);if(r.status===429){await new Promise(r=>setTimeout(r,5000));continue}if(!r.ok)return null;return await r.json()}catch(e){await new Promise(r=>setTimeout(r,2000))}}
   return null}
@@ -38,7 +39,10 @@ function nyOpen(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{ti
   const ETF=Object.entries(SS.SECTORS).map(([n,x])=>[x.etf,n]);
   const want=[...new Set([...held,...(PP&&PP.pos?Object.keys(PP.pos):[]),'SPY',...ETF.map(e=>e[0])])];
   const px={},qd={};
-  const quote=async s=>{if(px[s])return px[s];const q=await api('quote',{symbol:s});if(q&&num(q.c)>0){px[s]=q.c;qd[s]=q}return px[s]};
+  const quote=async s=>{if(px[s])return px[s];
+    const y=(await F.quotes([s]).catch(()=>({})))[s];if(y&&num(y.c)>0){px[s]=y.c;qd[s]=y;return px[s]}
+    const q=await api('quote',{symbol:s});if(q&&num(q.c)>0){px[s]=q.c;qd[s]=q}return px[s]};
+  {const Y=await F.quotes(want).catch(()=>({}));for(const s in Y)if(num(Y[s].c)>0){px[s]=Y[s].c;qd[s]=Y[s]}}
   for(const s of want)await quote(s);
   // how each sector is doing today, from the S&P sector funds
   const sec=ETF.filter(([e])=>qd[e]).map(([e,n])=>({s:e,n,c:qd[e].c,dp:num(qd[e].dp)}));

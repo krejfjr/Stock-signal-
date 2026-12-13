@@ -1,14 +1,17 @@
 // Daily job: scores the S&P 500, S&P 400 and big foreign companies, runs the practice accounts, saves snapshots, price history and alerts.
 // Runs on GitHub Actions (see .github/workflows/daily.yml).
-// Secrets: FINNHUB_KEY (required), NTFY_TOPIC (optional, for phone alerts). Variable: ALERT_TICKERS (optional).
+// Data: prices from Yahoo Finance and company financials from SEC EDGAR (key-free); Finnhub fills gaps (foreign companies, analysts, earnings, logos).
+// Secrets: SEC_CONTACT ("Name email" for SEC), FINNHUB_KEY (optional), NTFY_TOPIC (optional, for phone alerts). Variable: ALERT_TICKERS (optional).
 'use strict';
 const fs=require('fs'),path=require('path'),crypto=require('crypto');
-const SS=require('../score.js');
+const SS=require('../score.js'),F=require('./fundamentals.js');
+const SEC=!!(process.env.SEC_CONTACT||'').trim();
 const KEY=process.env.FINNHUB_KEY,BASE=process.env.FINNHUB_BASE||'https://finnhub.io/api/v1';
 const TOPIC=(process.env.NTFY_TOPIC||'').trim(),NTFY=process.env.NTFY_BASE||'https://ntfy.sh';
 const ALERT=(process.env.ALERT_TICKERS||'').toUpperCase().split(/[^A-Z0-9.\-]+/).filter(Boolean);
 const APP_URL=process.env.APP_URL||'https://krejfjr.github.io/Stock-signal-/';
-if(!KEY){console.error('FINNHUB_KEY is not set. Add it under Settings > Secrets and variables > Actions.');process.exit(1)}
+if(!KEY&&!SEC){console.error('Set SEC_CONTACT (and optionally FINNHUB_KEY) under Settings > Secrets and variables > Actions.');process.exit(1)}
+if(!KEY)console.log('No FINNHUB_KEY: running key-free (Yahoo + SEC EDGAR only).');
 const DATA=path.join(__dirname,'..','data');fs.mkdirSync(path.join(DATA,'p'),{recursive:true});
 const read=(f,d)=>{try{return JSON.parse(fs.readFileSync(path.join(DATA,f),'utf8'))}catch(e){return d}};
 const HIST=read('hist.json',{}); // full P/E and margin history, kept on the server only
@@ -24,6 +27,7 @@ const safeName=s=>s.replace(/[^A-Z0-9.\-]/gi,'_');
 
 const calls=[];
 async function api(p,params={}){
+  if(!KEY)return null;
   for(let attempt=0;attempt<4;attempt++){
     for(;;){const t=Date.now();while(calls.length&&t-calls[0]>60000)calls.shift();if(calls.length<(+process.env.RATE||50)){calls.push(t);break}await sleep(60100-(t-calls[0]))}
     const u=new URL(BASE+'/'+p);for(const k in params)u.searchParams.set(k,params[k]);u.searchParams.set('token',KEY);
@@ -117,17 +121,40 @@ async function push(title,body,{tags='chart_with_upwards_trend',prio=3}={}){
   const isForeign=sym=>FOREIGN.some(f=>f[0]===sym);
   const slot=Math.floor(NOW/DAY)%7,due=(i,t)=>!t||NOW-t>WEEK+DAY||(i%7===slot&&NOW-t>DAY);
   let n=0;
+  // key-free sources: Yahoo prices for everything up front, SPY for beta, SEC company list
+  const YQ=await F.quotes(U.map(x=>x[0])).catch(()=>({}));console.log(`Yahoo prices: ${Object.keys(YQ).length}/${U.length}`);
+  const SPY1=await F.chart('SPY','1y','1d').catch(()=>null);
+  const CIK=SEC?await F.tickerMap().catch(e=>{console.log('SEC company list failed: '+e.message);return {}}):{};
+  const ED=read('edgar.json',{});let edN=0,edFail=0;
+  const CORE=['pe','ps','pb','pfcf','margin','roe','de','cr','epsG','revG'];
   const fetchOne=async(sym,name,i,old,full)=>{
-    const q=await api('quote',{symbol:sym});
+    // price: Yahoo first, Finnhub as backup
+    let q=YQ[sym]?{c:YQ[sym].c,dp:YQ[sym].dp,t:Math.floor(NOW/1000)}:null;
+    if(!q){const f=await api('quote',{symbol:sym});if(f&&num(f.c)>0)q={c:num(f.c),dp:num(f.dp),t:num(f.t)}}
     if(!q||!(num(q.c)>0))return old&&old.q?old:null;
-    const mt=await api('stock/metric',{symbol:sym,metric:'all'})||{};
-    const d={name:old.name||name,ind:old.ind||null,q:{c:num(q.c),dp:num(q.dp),t:num(q.t)},m:SS.metr(mt.metric,null),
-      hist:{pe:series(mt.series&&mt.series.quarterly&&(mt.series.quarterly.peTTM||mt.series.quarterly.pe)),margin:series(mt.series&&mt.series.quarterly&&mt.series.quarterly.netMargin)},
+    // company financials from SEC EDGAR, refreshed about weekly (sooner after earnings season starts) and when missing
+    const cik=CIK[F.secTicker(sym)];
+    if(SEC&&cik&&(!ED[sym]||due(i,ED[sym].t)||(ED[sym].asOf&&NOW-Date.parse(ED[sym].asOf)>110*DAY&&NOW-ED[sym].t>2*DAY))){
+      try{const facts=await F.secJSON(`https://data.sec.gov/api/xbrl/companyfacts/CIK${String(cik).padStart(10,'0')}.json`);
+        const mon=await F.chart(sym,'10y','1mo').catch(()=>null);const B=F.base(F.compact(facts),mon);
+        if(B){const {hist,...rest}=B;ED[sym]={...rest,t:NOW};if(hist&&hist.pe&&hist.pe.length>=8)ED[sym].hist=hist;edN++}else ED[sym]={t:NOW,none:1}}
+      catch(e){edFail++;if(edFail<5)console.log('EDGAR '+sym+': '+e.message)}}
+    const E=ED[sym]&&!ED[sym].none?ED[sym]:null;
+    const mE=E?F.ratios(E,q.c):{};
+    const d1=await F.chart(sym,'1y','1d').catch(()=>null),pst=F.priceStats(d1,SPY1);
+    // Finnhub only when something is still missing (foreign companies, banks with unusual filings, no SEC data)
+    const miss=CORE.filter(k=>mE[k]==null).length;
+    const mt=(miss>2||!E)?(await api('stock/metric',{symbol:sym,metric:'all'})||{}):{};
+    const mF=SS.metr(mt.metric,null),m={};
+    for(const k of new Set([...Object.keys(mF),...Object.keys(mE),...Object.keys(pst)]))m[k]=num(mE[k])??num(pst[k])??num(mF[k]);
+    const d={name:old.name||name,ind:old.ind||null,q:{c:num(q.c),dp:num(q.dp),t:num(q.t)},m,src:E?(miss>2?'sec+fh':'sec'):'fh',
+      hist:E&&E.hist?E.hist:{pe:series(mt.series&&mt.series.quarterly&&(mt.series.quarterly.peTTM||mt.series.quarterly.pe)),margin:series(mt.series&&mt.series.quarterly&&mt.series.quarterly.netMargin)},
       logo:old.logo||null,rec:old.rec||null,recT:old.recT||0,earn:old.earn||[],earnT:old.earnT||0,shares:old.shares||[],profT:old.profT||0,sh:old.sh||[]};
     if(!d.hist.pe.length){const oh=HIST[sym]||old.hist;if(oh)d.hist=oh}
     if(full!==false&&(due(i,d.profT)||(isForeign(sym)&&!(old.m&&old.m.cur)))){const p=await api('stock/profile2',{symbol:sym});if(p&&p.name){d.name=p.name;if(p.logo)d.logo=p.logo;d.ind=p.finnhubIndustry||d.ind;d.m.cur=p.currency||'USD';d.m.mcap=usdOf(num(p.marketCapitalization),d.m.cur);
       if(num(p.shareOutstanding)>0){d.shares=d.shares.filter(x=>NOW-x.t<400*DAY);d.shares.push({t:NOW,v:p.shareOutstanding})}}d.profT=NOW}
     else if(old.m){d.m.mcap=old.m.mcap;d.m.cur=old.m.cur}
+    if(E&&num(mE.mcap)>0&&!isForeign(sym)){d.m.mcap=mE.mcap;d.m.cur='USD'}
     if(isForeign(sym)&&!d.m.cur)d.m.mcap=null;   // home-currency value we can't convert yet
     if(full!==false&&due(i,d.recT)){const rc=await api('stock/recommendation',{symbol:sym});const r0=Array.isArray(rc)&&rc[0];if(r0)d.rec={sb:r0.strongBuy||0,b:r0.buy||0,h:r0.hold||0,s:r0.sell||0,ss:r0.strongSell||0,period:r0.period};d.recT=NOW}
     if(full!==false&&due(i,d.earnT)){const e=await api('stock/earnings',{symbol:sym,limit:4});if(Array.isArray(e))d.earn=e.slice(0,4).map(x=>({actual:num(x.actual),estimate:num(x.estimate),period:x.period}));d.earnT=NOW}
@@ -135,6 +162,8 @@ async function push(title,body,{tags='chart_with_upwards_trend',prio=3}={}){
     return d};
   for(let i=0;i<U.length;i++){const [sym,name,,sub,sec]=U[i];const d=await fetchOne(sym,name,i,P0[sym]||{});if(d){d.sec=sec||(P0[sym]&&P0[sym].sec)||SS.sectorOf(d.ind);d.sub=sub||(P0[sym]&&P0[sym].sub)||null;stocks[sym]=d}if(++n%25===0)console.log(`Scanned ${n}/${U.length}`)}
 
+  if(SEC){for(const s in ED)if(!stocks[s]&&NOW-ED[s].t>30*DAY)delete ED[s];write('edgar.json',ED);
+    const src={};for(const s in stocks)src[stocks[s].src]=(src[stocks[s].src]||0)+1;console.log(`EDGAR: refreshed ${edN}, failed ${edFail}. Sources: ${JSON.stringify(src)}`)}
   const ctx=SS.buildCtx(stocks),changes=[];
   for(const sym in stocks){const d=stocks[sym],before=P0[sym]&&P0[sym].sc&&P0[sym].sc.v,sc=SS.scoreOne(sym,d,ctx,null);if(!sc||sc.s==null){d.sc=null;continue}
     const hist=(d.sh||[]).filter(x=>x.d!==TODAY),sm=SS.smooth(hist,sc.s);
