@@ -23,7 +23,7 @@
 
 ## When things update
 - The main market scan runs every weekday after the US market closes (about 22:30 UK time), so scores reflect that day's close and any earnings released after the bell.
-- Live prices update while the app is open, using the user's own free Finnhub key. Without a key the app shows prices from the last scan.
+- Prices and charts come from Tenscore's own price service (Yahoo Finance data, refreshed about every minute, US prices may be up to ~15 minutes delayed). No API key is needed. An optional free Finnhub key adds earnings dates, company news, competitors, tick-by-tick prices and lookups of stocks outside the ~1,000.
 - Sector moves and Signal Pro are checked every 30 minutes while the US market is open (about 14:30-21:00 UK time).
 - London shares and index funds update every 30 minutes during London hours, delayed about 15 minutes.
 
@@ -50,7 +50,7 @@
 - Early results are short-term and noisy; a few weeks of data prove very little either way.
 
 ## Data sources
-- US prices and company data: Finnhub. Price history and candles: Twelve Data (optional free key). London shares and index funds: Yahoo Finance. Index members, sectors and company descriptions: Wikipedia. Exchange rates: open exchange-rate feeds.
+- Prices and price history: Tenscore's price service (Yahoo Finance data). Company financials: SEC EDGAR filings, with Finnhub as a backup. Twelve Data is an optional extra. London shares and index funds: Yahoo Finance. Index members, sectors and company descriptions: Wikipedia. Exchange rates: open exchange-rate feeds.
 - Sectors are the real GICS sectors and sub-industries used by S&P.
 
 ## Accounts, keys and privacy

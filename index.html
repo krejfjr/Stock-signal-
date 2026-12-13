@@ -399,14 +399,14 @@ body.coachon #v-coach{position:fixed;left:0;right:0;top:var(--hdr,64px);bottom:c
     <div id="acct" hidden><h3>Account</h3><div id="acctBody"></div><p class="muted" id="acctMsg" style="margin:8px 0 0" aria-live="polite"></p><div style="height:14px"></div></div>
     <h3>Appearance</h3>
     <div class="tabs" id="themeSel" role="group" aria-label="Colour theme" style="margin-bottom:18px"><button data-th="auto">Automatic</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>
-    <details open><summary><h3 style="margin:0">Live data</h3></summary>
-    <p class="muted" style="margin:0 0 10px">Paste your Finnhub API key (free at <a href="https://finnhub.io/register">finnhub.io/register</a>). It’s saved to your account, so it works on all your devices.</p>
+    <details><summary><h3 style="margin:0">Extra data (optional)</h3></summary>
+    <p class="muted" style="margin:0 0 10px">Prices, charts and scores work without a key. A free Finnhub key (<a href="https://finnhub.io/register">finnhub.io/register</a>) adds earnings dates, company news, competitors, tick-by-tick prices and lookups of stocks outside Tenscore’s ~1,000.</p>
     <p class="keylock" hidden style="margin:0 0 10px;padding:10px 12px;border-radius:10px;background:var(--pan);border:1px solid var(--line);font-size:14px"><b>Log in to add API keys.</b> Create a free account or log in under <b>Account</b> at the top of Settings. Keys are saved to your account, so they’re never lost if your phone clears the app.</p>
-    <div class="row"><div style="flex:1 1 260px"><input type="text" id="keyIn" placeholder="Finnhub API key" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" name="fh-token-input"></div><button class="pri" id="keySave">Save</button><button id="keyTest">Test key</button><button id="keyClear">Use sample data</button></div>
+    <div class="row"><div style="flex:1 1 260px"><input type="text" id="keyIn" placeholder="Finnhub API key" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" name="fh-token-input"></div><button class="pri" id="keySave">Save</button><button id="keyTest">Test key</button><button id="keyClear">Remove key</button></div>
     <p class="muted" id="keyMsg" style="margin:10px 0 0" aria-live="polite"></p>
     </details>
-    <details><summary><h3 style="margin:0">Price charts</h3></summary>
-    <p class="muted" style="margin:0 0 10px">For full price history and candles, paste a free key from <a href="https://twelvedata.com/register">twelvedata.com</a> (8 charts a minute, 800 a day). Saved to your account.</p>
+    <details><summary><h3 style="margin:0">Price charts (optional)</h3></summary>
+    <p class="muted" style="margin:0 0 10px">Charts and candles work without a key. A Twelve Data key (<a href="https://twelvedata.com/register">twelvedata.com</a>) is only needed if you prefer their data.</p>
     <p class="keylock" hidden style="margin:0 0 10px;padding:10px 12px;border-radius:10px;background:var(--pan);border:1px solid var(--line);font-size:14px"><b>Log in to add API keys.</b> You need a free account first (Account, at the top of Settings).</p>
     <div class="row"><div style="flex:1 1 260px"><input type="text" id="tdIn" placeholder="Twelve Data API key" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" name="td-token-input"></div><button class="pri" id="tdSave">Save</button></div>
     <p class="muted" id="tdMsg" style="margin:10px 0 0" aria-live="polite"></p>
@@ -460,7 +460,7 @@ body.coachon #v-coach{position:fixed;left:0;right:0;top:var(--hdr,64px);bottom:c
     <div class="card" id="detail"></div>
   </section>
 </main>
-<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 54. <a href="#welcome">About Tenscore</a></footer>
+<footer>Scores and actions come from simple rules applied to public data. They are a starting point for your own research, not financial advice. US prices in dollars from Finnhub; London shares (FTSE 100 and 250) and index funds from Yahoo Finance, delayed about 15 minutes. Version 55. <a href="#welcome">About Tenscore</a></footer>
 <div id="tip" role="dialog" aria-live="polite"></div>
 <div id="tv" role="dialog" aria-modal="true" aria-label="Pro chart" hidden><div class="tvh"><b id="tvt"></b><span class="muted" id="tvs"></span><button class="x" id="tvClose" aria-label="Close chart">✕</button></div><div id="tvBox"></div><p class="tvf">Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a></p></div>
 <script src="config.js"></script>
@@ -537,7 +537,17 @@ const calls=[];async function slot(bg){for(;;){const now=Date.now();while(calls.
 const peerCache=store.get('ss.peers',{});const med=a=>{const v=a.filter(x=>num(x)!==null).sort((x,y)=>x-y);return v.length?(v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2):null};
 const ymd=d=>d.toISOString().slice(0,10);
 const sym403=s=>(s?s+' isn\u2019t':'This isn\u2019t')+' available on the free Finnhub plan.';
+// ---------- key-free prices: Tenscore's own price service (Supabase function "prices", Yahoo data, cached) ----------
+const PRICE_URL=(window.SIGNAL_CONFIG||{}).supabaseUrl?(window.SIGNAL_CONFIG||{}).supabaseUrl+'/functions/v1/prices':'';
+const fh=()=>!!S.key; // a Finnhub key is optional: it adds earnings, news, competitors, live ticks and stocks outside the daily scan
+async function srvQuotes(syms){syms=[...new Set(syms)].filter(Boolean);const out={};if(!PRICE_URL||!syms.length)return out;
+  for(let i=0;i<syms.length;i+=100){let r;try{r=await fetch(PRICE_URL+'?s='+encodeURIComponent(syms.slice(i,i+100).join(',')))}catch(e){throw new Error('Couldn’t reach the price service. Check your internet connection.')}
+    if(!r.ok)throw new Error('Prices are unavailable right now ('+r.status+').');Object.assign(out,(await r.json()).q||{})}
+  return out}
+function applyQ(s,x){const d=S.data[s];if(!d||!x||num(x.c)===null)return;d.q={...(d.q||{}),c:x.c,pc:num(x.pc)??(d.q||{}).pc,dp:num(x.dp)??(d.q||{}).dp,live:1};d.qT=Date.now()}
 async function api(path,params={},bg){
+  if(path==='quote'){try{const m=await srvQuotes([params.symbol]),x=m[params.symbol];if(x)return {c:x.c,pc:x.pc,dp:x.dp,t:Math.floor(x.t/1000)}}catch(e){if(!S.key)throw e}if(!S.key)return {}}
+  if(!S.key)throw new Error('This needs a free Finnhub key (⚙ Settings).');
   const u=new URL('https://finnhub.io/api/v1/'+path);
   for(const k in params)u.searchParams.set(k,params[k]);
   await slot(bg);const k=S.key;u.searchParams.set('token',k);
@@ -552,7 +562,8 @@ async function api(path,params={},bg){
 }
 const series=a=>Array.isArray(a)?a.filter(x=>num(x.v)!==null&&x.period).map(x=>({t:new Date(x.period),v:x.v})).sort((a,b)=>a.t-b.t).slice(-40):[];
 async function loadFull(sym){if(isUK(sym)){if(S.data[sym]&&S.data[sym].uk)return;throw new Error('No London price for '+sym+' yet. It appears after the next update.')}
-  if(!live()){S.data[sym]=DEMO[sym]?structuredClone(DEMO[sym]):{name:sym,q:{},m:{},rec:null};return}
+  if(!fh()){const d=S.data[sym];if(!(d&&d.m&&(S.mk&&S.mk.stocks[sym]))){if(DEMO[sym]&&!S.mk){S.data[sym]=structuredClone(DEMO[sym]);return}throw new Error(sym+' isn’t one of the ~1,000 companies Tenscore scores. Add a free Finnhub key in ⚙ Settings to look up any US stock.')}
+    const m=await srvQuotes([sym]).catch(()=>({}));if(m[sym])applyQ(sym,m[sym]);return}
   const q=await api('quote',{symbol:sym});
   const [mt,p,rc]=await Promise.all([api('stock/metric',{symbol:sym,metric:'all'}).catch(()=>({})),api('stock/profile2',{symbol:sym}).catch(()=>({})),api('stock/recommendation',{symbol:sym}).catch(()=>[])]);
   if(!q||(!q.c&&!q.pc))throw new Error(sym+' wasn\u2019t found on Finnhub. Check the ticker.');
@@ -564,7 +575,7 @@ async function loadFull(sym){if(isUK(sym)){if(S.data[sym]&&S.data[sym].uk)return
     rec:r0?{sb:r0.strongBuy||0,b:r0.buy||0,h:r0.hold||0,s:r0.sell||0,ss:r0.strongSell||0,period:r0.period}:null,loaded:Date.now()};
 }
 async function loadPeers(sym){
-  const d=S.data[sym];if(!live()||!d||(d.peers&&Date.now()-d.peers.t<864e5))return;
+  const d=S.data[sym];if(!fh()||!d||(d.peers&&Date.now()-d.peers.t<864e5))return;
   let list=await api('stock/peers',{symbol:sym}).catch(()=>[]);
   list=(Array.isArray(list)?list:[]).filter(x=>x!==sym&&!x.includes('.')).slice(0,6);const rows=[];
   for(const p of list){let m=peerCache[p];
@@ -574,7 +585,7 @@ async function loadPeers(sym){
   d.peers={t:Date.now(),rows,pe:med(rows.map(r=>r.pe>0?r.pe:null)),pfcf:med(rows.map(r=>r.pfcf>0?r.pfcf:null)),margin:med(rows.map(r=>r.margin)),roe:med(rows.map(r=>r.roe))};
 }
 async function loadNews(sym){
-  const d=S.data[sym];if(!live()||!d)return;const now=new Date(),wk=new Date(now-7*864e5),ahead=new Date(+now+150*864e5);
+  const d=S.data[sym];if(!fh()||!d)return;const now=new Date(),wk=new Date(now-7*864e5),ahead=new Date(+now+150*864e5);
   const [n,cal,past]=await Promise.all([api('company-news',{symbol:sym,from:ymd(wk),to:ymd(now)}).catch(()=>[]),api('calendar/earnings',{symbol:sym,from:ymd(now),to:ymd(ahead)}).catch(()=>({})),api('stock/earnings',{symbol:sym,limit:4}).catch(()=>[])]);
   d.news=(Array.isArray(n)?n:[]).filter(x=>x.headline&&/^https:\/\//.test(x.url||'')).sort((a,b)=>b.datetime-a.datetime).slice(0,6);
   const up=((cal&&cal.earningsCalendar)||[]).filter(x=>x.date).sort((a,b)=>a.date<b.date?-1:1)[0]||null;
@@ -648,8 +659,8 @@ function updateLive(){pxTick();
 const ago=t=>{const s=(Date.now()/1000-t);return s<3600?Math.max(1,Math.round(s/60))+' min ago':s<86400?Math.round(s/3600)+' h ago':Math.round(s/86400)+' d ago'};
 function renderExtras(){
   const d=S.data[S.sel];if(!d)return;const pe=$('#peers'),ea=$('#earn'),nw=$('#news');if(!pe)return;
-  const need='<p class="muted">Connect live data to see this.</p>',wait='<p class="muted">Loading…</p>';
-  if(!live()){pe.innerHTML=ea.innerHTML=nw.innerHTML=need;return}
+  const need='<p class="muted">Add a free Finnhub key in ⚙ Settings to see this.</p>',wait='<p class="muted">Loading…</p>';
+  if(!fh()){pe.innerHTML=ea.innerHTML=nw.innerHTML=need;return}
   if(!d.peers)pe.innerHTML=wait;else if(!d.peers.rows.length)pe.innerHTML='<p class="muted">No competitors listed for this stock.</p>';
   else{const P=d.peers,m=d.m,row=(c,s,a,b,x,y,add)=>`<tr class="${c}"><td>${add?`<a href="#" class="add" data-add="${esc(s)}">${esc(s)} +</a>`:esc(s)}</td><td class="n">${a}</td><td class="n">${b}</td><td class="n">${x}</td><td class="n">${y}</td></tr>`,pc=v=>v!=null?f(v)+'%':'—';
     const r=m.pe>0&&P.pe>0?m.pe/P.pe:null;
@@ -710,7 +721,7 @@ const cleanPort=v=>Array.isArray(v)?v.filter(h=>h&&typeof h==='object'&&typeof h
 const cleanObj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
 const S={key:String(store.get('ss.key','')||'').replace(/[^A-Za-z0-9]/g,''),list:cleanList(store.get('ss.list',['MU','NVDA','AAPL','SPCX','ANT'])),port:cleanPort(store.get('ss.port',[])),sel:null,data:{},dcf:cleanObj(store.get('ss.dcf2',{})),err:'',chart:'pe',view:'home',scan:cleanObj(store.get('ss.scan',{})),edit:null,prefill:''};
 try{const qk=new URLSearchParams(location.search).get('key');if(qk){const k=qk.replace(/[^A-Za-z0-9]/g,'');if(window.SIGNAL_CONFIG&&window.SIGNAL_CONFIG.supabaseUrl&&!store.get('ss.auth',null)){try{sessionStorage.setItem('ss.pendingKey',k)}catch(e){}}else{S.key=k;store.set('ss.key',S.key)}history.replaceState(null,'',location.pathname+location.hash)}}catch(e){}
-const live=()=>!!S.key;
+const live=()=>true; // prices come from Tenscore's own price service, so no key is needed
 if(S.port.some(h=>!h.a)){for(const h of S.port)if(!h.a)h.a=Date.now();store.set('ss.port',S.port)}
 S.prange=store.get('ss.prange','1M');
 const active=()=>[...new Set([...S.list,...S.port.map(h=>h.s)])];
@@ -752,7 +763,7 @@ async function loadLite(sym){
 }
 let scanning=false;
 const fresh=s=>S.scan[s]&&Date.now()-S.scan[s].t<6*36e5;
-async function scan(){if(!live()||scanning||(S.mk&&Date.now()-S.mk.t<3*864e5))return;scanning=true;let n=0;
+async function scan(){if(!fh()||scanning||(S.mk&&Date.now()-S.mk.t<3*864e5))return;scanning=true;let n=0;
   for(const [sym] of UNI){if(!live())break;if(fresh(sym))continue;while(document.hidden)await sleep(4000);
     try{await loadLite(sym)}catch(e){if(/rejected the key|reach Finnhub/.test(e.message))break}
     if(++n%5===0&&S.view==='home')renderHome()}
@@ -1236,11 +1247,20 @@ async function tdSeries(sym,r){const k=sym+'|'+r,c=pcache[k],P=PRANGES[r],intr=/
   let v=j.values.map(x=>({t:x.datetime,o:+x.open,h:+x.high,l:+x.low,c:+x.close,vol:+x.volume||0})).filter(x=>x.c>0);
   if(r==='1D'&&v.length){const day=v[v.length-1].t.slice(0,10);v=v.filter(x=>x.t.slice(0,10)===day)}
   pcache[k]={t:Date.now(),v};return v}
+const SRV_R={'1D':['1d','5m'],'1W':['5d','30m'],'1M':['1mo','1d'],'3M':['3mo','1d'],'1Y':['1y','1d'],'5Y':['5y','1wk']};
+async function srvSeries(sym,r){const k='s|'+sym+'|'+r,c=pcache[k],intr=/m$/.test(SRV_R[r][1]);if(c&&Date.now()-c.t<(intr?6e4:9e5))return c.v;
+  let j;try{const x=await fetch(PRICE_URL+'?chart='+encodeURIComponent(sym)+'&r='+SRV_R[r][0]+'&i='+SRV_R[r][1]);if(!x.ok)throw 0;j=await x.json()}catch(e){throw new Error('Couldn’t load the price history.')}
+  if(!j||!Array.isArray(j.t)||!j.t.length)throw new Error('No price history for this stock.');
+  const tz=isUK(sym)?'Europe/London':'America/New_York',fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+  let v=j.t.map((t,i)=>({t:intr?fmt.format(new Date(t)):fmt.format(new Date(t)).slice(0,10),o:j.o[i]??j.c[i],h:j.h[i]??j.c[i],l:j.l[i]??j.c[i],c:j.c[i],vol:j.v[i]||0})).filter(x=>x.c>0);
+  if(r==='1D'&&v.length){const day=v[v.length-1].t.slice(0,10);v=v.filter(x=>x.t.slice(0,10)===day)}
+  pcache[k]={t:Date.now(),v};return v}
 function jobSeries(sym){const P=S.pf[sym];if(!P||!P.d)return[];return P.d.map((d,i)=>({t:d,c:P.c[i]})).filter(x=>x.c!=null).map(x=>({...x,o:x.c,h:x.c,l:x.c,vol:0}))}
 async function loadPx(){const sym=S.sel,r=S.pr.range,note=$('#pxnote');if(!$('#pxchart'))return;
   PX={sym,range:r,v:null,err:''};await loadPfile(sym).catch(()=>{});if(S.sel!==sym)return;
-  if(!S.tdKey){PX.v=jobSeries(sym);PX.basic=true;note.textContent=''}
-  else{note.textContent='Loading…';try{PX.v=await tdSeries(sym,r);note.textContent=/min/.test(PRANGES[r].i)?'New York time':''}catch(e){PX.v=jobSeries(sym);PX.basic=true;note.textContent=e.message}}
+  note.textContent='Loading…';
+  try{PX.v=S.tdKey?await tdSeries(sym,r):await srvSeries(sym,r);note.textContent=r==='1D'||r==='1W'?'New York time':''}
+  catch(e){PX.v=jobSeries(sym);PX.basic=true;note.textContent=PX.v.length?'':e.message}
   if(S.sel!==sym||S.pr.range!==r)return;pxTick(true);drawPx()}
 function pxTick(silent){const d=S.data[PX.sym];if(!PX.v||!PX.v.length||!d||!d.q||!d.q.c)return;const l=PX.v[PX.v.length-1],c=d.q.c;
   if(PX.basic){const today=new Date().toISOString().slice(0,10);if(l.t.slice(0,10)!==today)PX.v.push({t:today,o:c,h:c,l:c,c,vol:0});else{l.c=l.h=l.l=c}}
@@ -1279,7 +1299,7 @@ document.addEventListener('click',e=>{const r=e.target.closest('[data-px]'),m=e.
   if(m){S.pr.mode=m.dataset.pm;store.set('ss.prm',S.pr.mode);for(const b of document.querySelectorAll('#pxm button'))b.setAttribute('aria-pressed',b===m);drawPx()}});
 // live trades over Finnhub's websocket while a stock page is open
 let ws=null,wsSym=null,wsRetry=0;
-function wsOpen(sym){if(isUK(sym)){wsClose();return}if(!live()||!('WebSocket' in window))return;if(ws&&wsSym===sym)return;wsClose();
+function wsOpen(sym){if(isUK(sym)){wsClose();return}if(!fh()||!('WebSocket' in window))return;if(ws&&wsSym===sym)return;wsClose();
   try{ws=new WebSocket('wss://ws.finnhub.io?token='+encodeURIComponent(S.key));wsSym=sym;const me=ws;
     ws.onopen=()=>{me.send(JSON.stringify({type:'subscribe',symbol:sym}))};
     ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.type!=='trade'||!Array.isArray(m.data)||!m.data.length)return;const t=m.data[m.data.length-1];if(t.s!==S.sel)return;
@@ -1295,7 +1315,7 @@ async function openStock(sym){
   if(!d||!d.loaded||d.lite||!live()){if(d&&d.q&&d.q.c)renderDetail();else $('#detail').innerHTML='<p class="muted">Loading…</p>';
     try{await loadFull(sym);if(NAMES[sym])saveScan(sym)}catch(e){S.err=e.message;stamp();if(S.sel===sym&&!(S.data[sym]&&S.data[sym].q&&S.data[sym].q.c)){$('#detail').innerHTML='<p class="muted">'+esc(e.message)+'</p>';return}}}
   if(S.sel!==sym||S.view!=='stock')return;renderDetail();extrasFor(sym)}
-async function extrasFor(sym){if(isUK(sym))return;const d=S.data[sym];if(!live()||!d||!d.loaded||d.lite)return;
+async function extrasFor(sym){if(isUK(sym))return;const d=S.data[sym];if(!fh()||!d||!d.loaded||d.lite)return;
   if(!d.ern||Date.now()-d.ern.t>6e5){try{await loadNews(sym)}catch(e){}}
   try{await loadPeers(sym)}catch(e){}
   if(S.view==='stock'&&S.sel===sym){renderExtras();updateLive()}}
@@ -1350,7 +1370,7 @@ function coMsgs(){const m=$('#coMsgs');if(!m)return;
   requestAnimationFrame(()=>{const last=m.querySelector('.co-m.me:last-of-type');const ms=m.querySelectorAll('.co-m');const lm=ms[ms.length-1];
     // after an answer, show the start of the answer (like a chat app), otherwise stick to the bottom
     if(lm&&lm.classList.contains('ai')&&!lm.classList.contains('typing')&&lm.offsetHeight>m.clientHeight*0.6)m.scrollTop=lm.offsetTop-12;else m.scrollTop=m.scrollHeight})}
-async function coNews(q){if(!live())return '';const wk=new Date(Date.now()-7*864e5),now=new Date();
+async function coNews(q){if(!fh())return '';const wk=new Date(Date.now()-7*864e5),now=new Date();
   const ment=(q.toUpperCase().match(/\b[A-Z][A-Z.]{0,5}\b/g)||[]).filter(t=>S.data[t]&&!isUK(t));
   const top=portStats().rows.filter(r=>r.v&&!isUK(r.s)).sort((a,b)=>b.v-a.v).slice(0,4).map(r=>r.s);
   const syms=[...new Set([CO.focus,...ment,...top].filter(x=>x&&!isUK(x)))].slice(0,6);if(!syms.length)return '';
@@ -1439,10 +1459,11 @@ async function loadAll(){
 let rqBusy=false;
 async function refreshQuotes(){if(!live()||rqBusy)return;rqBusy=true;
   // what's on screen first; skip prices fetched in the last minute, so a busy moment never leaves the same stocks out every time
-  const v=S.view,syms=v==='track'?[...Object.keys(S.paper?S.paper.pos:{}),...Object.keys(S.pro?S.pro.pos:{})]:v==='watch'?S.list:v==='port'?S.port.map(h=>h.s):v==='stock'?[]:v==='sector'?secList().map(x=>x.s):v==='home'?(()=>{const r=ranked();return [...r.buys.slice(0,6).map(x=>x.s),...r.sells.slice(0,6).map(x=>x.s),...active()]})():active();
-  const now=Date.now(),due=[...new Set(syms)].filter(s=>!isUK(s)&&S.data[s]&&!(S.data[s].qT>now-60000)).slice(0,v==='sector'?25:20);
+  const v=S.view,syms=v==='track'?[...Object.keys(S.paper?S.paper.pos:{}),...Object.keys(S.pro?S.pro.pos:{})]:v==='watch'?S.list:v==='port'?S.port.map(h=>h.s):v==='stock'?[S.sel]:v==='sector'?secList().map(x=>x.s):v==='home'?(()=>{const r=ranked();return [...r.buys.slice(0,6).map(x=>x.s),...r.sells.slice(0,6).map(x=>x.s),...active()]})():active();
+  const now=Date.now(),due=[...new Set([...syms,...S.port.map(h=>h.s)])].filter(s=>S.data[s]&&!(S.data[s].qT>now-50000)).slice(0,100);
   try{if(v==='track'&&(S.paper||S.pro)&&!(S.spyT>now-60000))await getSpy();
-    for(const sym of due){try{await liveQuote(sym)}catch(e){S.err=e.message;if(/rejected the key|reach Finnhub|Rate limit/.test(e.message))break}}
+    try{const m=await srvQuotes(due);for(const s in m)applyQ(s,m[s]);if(S.err&&/price service|Prices are unavailable/.test(S.err))S.err=''}
+    catch(e){S.err=e.message;if(fh())for(const sym of due.filter(x=>!isUK(x))){try{await liveQuote(sym)}catch(e2){if(/rejected the key|reach Finnhub|Rate limit/.test(e2.message))break}}}
     if(S.paper)paperMark()}finally{rqBusy=false}
   recordP();stamp();renderCurrent()}
 async function refreshRanks(){if(!live()||S.view!=='home'||document.hidden)return;const r=ranked(),act=active();
@@ -1489,9 +1510,9 @@ let tmr;document.addEventListener('input',e=>{
     const all=[...(S.mk?Object.entries(S.mk.stocks).map(([s,d])=>[s,d.name||s]):UNI),...(S.uk?Object.entries(S.uk.stocks).map(([s,d])=>[s,d.n+(d.ix==='ETF'?' (index fund)':' (London)')]):[])],items=[];
     for(const [s,n] of [...all,...Object.entries(DEMO).map(([s,d])=>[s,d.name])]){const sl=s.toLowerCase(),nl=(n||'').toLowerCase();const r=sl===ql?0:sl.startsWith(ql)?1:nl.startsWith(ql)?2:nl.includes(ql)?3:-1;if(r>=0&&!items.find(x=>x.s===s))items.push({s,n,r})}
     items.sort((a,b)=>a.r-b.r||a.s.length-b.s.length);
-    const show=()=>{if(inp.value.trim()!==q)return;ul.innerHTML=items.slice(0,8).map(row).join('')||(live()?'<li class="muted">Searching…</li>':/^[A-Za-z]{1,5}$/.test(q)?row({s:q.toUpperCase(),n:'Log in and add your key to load live data'}):'<li class="muted">No matches</li>')};
+    const show=()=>{if(inp.value.trim()!==q)return;ul.innerHTML=items.slice(0,8).map(row).join('')||(fh()?'<li class="muted">Searching…</li>':/^[A-Za-z]{1,5}$/.test(q)?row({s:q.toUpperCase(),n:'Log in and add your key to load live data'}):'<li class="muted">No matches</li>')};
     show();
-    if(!live()||items.length>=8)return;
+    if(!fh()||items.length>=8)return;
     tmr=setTimeout(async()=>{try{const r=await api('search',{q},'try');for(const x of (r.result||[]))if(!x.symbol.includes('.')&&!items.find(y=>y.s===x.symbol))items.push({s:x.symbol,n:x.description,r:9})}catch(err){}
       if(inp.value.trim()!==q)return;ul.innerHTML=items.slice(0,8).map(row).join('')||'<li class="muted">No matches</li>'},350)});
 $('#back').addEventListener('click',()=>{if(history.length>1)history.back();else location.hash='home'});
@@ -1504,7 +1525,7 @@ $('#tdSave').addEventListener('click',async()=>{if(keysLocked()){$('#tdMsg').tex
   try{const j=await(await fetch('https://api.twelvedata.com/time_series?symbol=AAPL&interval=1day&outputsize=1&apikey='+encodeURIComponent(k))).json();m.textContent=j&&j.status==='ok'?'✅ Key works. Open any stock to see its chart.':'❌ Twelve Data said: '+((j&&j.message)||'unknown error')}
   catch(e){m.textContent='❌ Couldn’t reach Twelve Data.'}
   if(S.view==='stock')loadPx()});
-$('#keyClear').addEventListener('click',()=>{S.key='';store.set('ss.key','');S.data={};S.dcf={};store.set('ss.dcf2',{});$('#keybox').classList.remove('on');loadAll()});
+$('#keyClear').addEventListener('click',()=>{S.key='';store.set('ss.key','');try{wsClose()}catch(e){}$('#keyIn').value='';$('#keyMsg').textContent='Key removed. Prices still work without it.';loadAll()});
 $('#keyTest').addEventListener('click',async()=>{const k=$('#keyIn').value.replace(/[^A-Za-z0-9]/g,''),m=$('#keyMsg');if(!k){m.textContent='Paste your key first.';return}m.textContent='Testing…';
   try{const r=await fetch('https://finnhub.io/api/v1/quote?symbol=AAPL&token='+encodeURIComponent(k));let j=null;try{j=await r.json()}catch(e){}
     m.textContent=r.ok&&j&&num(j.c)?'✅ Key ending …'+k.slice(-4)+' works. Apple is $'+f(j.c,2)+'. Press Save.':'❌ Finnhub rejected it (HTTP '+r.status+(j&&j.error?': '+j.error:'')+'). Copy the code from the API Key box at the top of finnhub.io/dashboard.'}
@@ -1678,7 +1699,7 @@ document.addEventListener('click',async e=>{if(e.target.id==='admRefresh'){ADM.r
   if(r&&r.error){ADM.err=r.error.message;renderAdmin();return}
   ADM.rows=null;renderAdmin()});
 acctInit();
-if(!location.hash&&firstVisit())show('welcome');else if(!S.key)$('#keybox').classList.add('on');
+if(!location.hash&&firstVisit())show('welcome');
 stamp();loadAll();
 }
 </script>
